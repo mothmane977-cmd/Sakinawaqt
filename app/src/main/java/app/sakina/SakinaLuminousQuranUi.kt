@@ -2341,9 +2341,7 @@ private fun QuranMushafReaderContent(
                         )
                         SakinaHelpBadge(
                             title = "أدوات قراءة المصحف",
-                            explanation = "• اضغط مطوّلاً على أي موضع في الصفحة لفتح الفقاعة العصرية للآية مع أحكام التجويد والنسخ والتفسير.
-• اضغط زر النجمة الذهبي (✦) لفتح القرص الشعاعي بـ 5 أدوات سريعة.
-• المس أي مكان في الصفحة لإخفاء القوائم للقراءة بملء الشاشة."
+                            explanation = "• اضغط مطوّلاً على أي موضع في الصفحة لفتح قوس الفقاعات البلورية للآية مع أحكام التجويد والنسخ والتفسير.\n• اضغط زر النجمة الذهبي (✦) لفتح القرص الشعاعي بـ 5 أدوات سريعة.\n• المس أي مكان في الصفحة لإخفاء القوائم للقراءة بملء الشاشة."
                         )
                         Box(
                             modifier = Modifier
@@ -2584,11 +2582,12 @@ private fun QuranMushafReaderContent(
             }
         }
 
-        // 4. الفقاعة الزجاجية العصرية للآية المحددة (تتفاعل مع موضع اللمس + أحكام التجويد + إغلاق باللمس خارجها بلا ×) — v79
+        // 4. قوس الفقاعات البلورية المضيئة (المزيج الذهبي 22898.webp + 22909.webp — v80)
+        // خيوط نور صاعدة + 6 فقاعات زمردية مرصّعة + شريط الآية المضيء + أحكام التجويد + إغلاق باللمس خارجها بلا ×
         AnimatedVisibility(
             visible = showLongPressDialog,
-            enter = fadeIn(tween(180)) + slideInVertically(tween(220)) { -it / 4 },
-            exit = fadeOut(tween(150)),
+            enter = fadeIn(tween(200)),
+            exit = fadeOut(tween(160)),
             modifier = Modifier.fillMaxSize()
         ) {
             val pageAyahs = remember(state.currentReaderPage) { pageAyahsProvider(state.currentReaderPage) }
@@ -2596,16 +2595,21 @@ private fun QuranMushafReaderContent(
             val activeAyah = pageAyahs.getOrNull(safeIdx)
             val ayahText = activeAyah?.styledText?.text ?: ""
             val ayahNum = activeAyah?.ayahNumber ?: 1
-            var activeBubbleRule by remember(safeIdx, state.currentReaderPage) { mutableStateOf<Pair<String, String>?>(null) }
+            var showBubbleTajweed by remember(safeIdx, state.currentReaderPage) { mutableStateOf(false) }
 
-            // اكتشاف تلقائي لأحكام التجويد وأصول ورش الموجودة في هذه الآية بالذات
+            val arcBloom by animateFloatAsState(
+                targetValue = if (showLongPressDialog) 1f else 0f,
+                animationSpec = spring(stiffness = Spring.StiffnessMediumLow, dampingRatio = 0.72f),
+                label = "crystalArcBloom"
+            )
+
             val detectedRules = remember(ayahText, state.riwayah) {
                 val found = mutableListOf<Pair<String, String>>()
                 if (ayahText.contains("ءَا") || ayahText.contains("ءَامَ") || ayahText.contains("ءَاي")) {
-                    found.add("مدّ البدل" to "في رواية ورش يُمدّ البدل حركتين أو أربعاً أو ستاً (التوسط 4 حركات هو المقدم أداءً).")
+                    found.add("مدّ البدل" to "في ورش يُمدّ البدل حركتين أو أربعاً أو ستاً (التوسط 4 حركات مقدم أداءً).")
                 }
                 if (ayahText.contains("ٰ") || ayahText.contains("ىٰ")) {
-                    found.add("التقليل / الإمالة" to "ذوات الياء في ورش تُقرأ بالفتح أو التقليل (بين الفتح والإمالة) بحسب موضعها.")
+                    found.add("التقليل / الإمالة" to "ذوات الياء في ورش تُقرأ بالفتح أو التقليل بحسب موضعها.")
                 }
                 if (ayahText.contains("نّ") || ayahText.contains("مّ")) {
                     found.add("غنّة مشدّدة" to "النون والميم المشددتان تُغَنّان بمقدار حركتين كاملتين من الخيشوم.")
@@ -2622,11 +2626,11 @@ private fun QuranMushafReaderContent(
                 found
             }
 
-            // طبقة شفافة للإغلاق السلس باللمس في أي مكان خارج الفقاعة (بدون زر × تقليدي)
+            // خلفية شفافة ناعمة — لمس أي مكان خارج القوس أو الشريط يُغلق الفقاعة بسلاسة تامة
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(Color(0x40020D0C))
+                    .background(Color(0x38031210))
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null
@@ -2635,193 +2639,212 @@ private fun QuranMushafReaderContent(
             ) {
                 Column(
                     modifier = Modifier
-                        .fillMaxWidth(0.92f)
-                        .clip(RoundedCornerShape(28.dp))
-                        .background(
-                            Brush.verticalGradient(
-                                listOf(Color(0xF50B342B), Color(0xF7051A17))
-                            )
-                        )
-                        .border(
-                            1.15.dp,
-                            Brush.verticalGradient(listOf(Color(0xFFFFEAB0), Color(0x99C4943A))),
-                            RoundedCornerShape(28.dp)
-                        )
+                        .fillMaxWidth(0.96f)
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null
-                        ) { /* منع إغلاق الفقاعة عند لمس داخلها */ }
-                        .padding(horizontal = 14.dp, vertical = 12.dp),
-                    verticalArrangement = Arrangement.spacedBy(9.dp)
+                        ) { /* منع الإغلاق عند لمس جسم القوس أو الشريط */ },
+                    horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    // شريط علوي عصري: ميدالية رقم الآية + تنقّل دقيق بين آيات الصفحة + تلميح الإغلاق
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                            Box(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(Brush.horizontalGradient(listOf(Color(0xFFD9AE58), Color(0xFFF5DC96))))
-                                    .padding(horizontal = 9.dp, vertical = 3.dp)
-                            ) {
-                                Text(
-                                    text = "﴿$ayahNum﴾",
-                                    color = Color(0xFF071A18),
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    fontFamily = SakinaNumeralFont
-                                )
+                    // 1. قوس الفقاعات البلورية الست + خيوط النور الصاعدة من الآية (22898.webp + 22909.webp)
+                    val copyPayload = "$ayahText ﴿$ayahNum﴾ — ${state.currentReaderSurah}"
+                    val arcBubbles = listOf(
+                        Triple("علامة", R.drawable.ic_bubble_bookmark) { showLongPressDialog = false; showBookmarks10Dialog = true },
+                        Triple("ملاحظة", R.drawable.ic_bubble_note) {
+                            val nSp = readerCtx.getSharedPreferences("nurqunoot_notes_v63", Context.MODE_PRIVATE)
+                            val oldN = nSp.getString("personal_tadabbur_note", "") ?: ""
+                            val appendedN = (if (oldN.isNotBlank()) "$oldN\n\n" else "") + "[${state.currentReaderSurah} · آية $ayahNum]: $ayahText"
+                            nSp.edit().putString("personal_tadabbur_note", appendedN).apply()
+                            Toast.makeText(readerCtx, "حُفظت الآية في ملاحظاتي ✓", Toast.LENGTH_SHORT).show()
+                            showLongPressDialog = false
+                        },
+                        Triple("مشاركة", R.drawable.ic_bubble_listen) {
+                            val intent = Intent(Intent.ACTION_SEND).apply {
+                                type = "text/plain"
+                                putExtra(Intent.EXTRA_TEXT, "$copyPayload (ص ${state.currentReaderPage}) · تطبيق نور قنوت")
                             }
-                            Text(
-                                text = "${state.currentReaderSurah} · ص ${state.currentReaderPage}",
-                                color = SakinaLuxuryColors.SoftGoldGlow,
-                                fontSize = 12.5.sp,
-                                fontWeight = FontWeight.Bold,
-                                fontFamily = headingFontFamily,
-                                maxLines = 1
-                            )
-                        }
-
-                        // مبدّل الآية الدقيقة داخل نفس الصفحة (‹ السابقة | التالية ›)
-                        Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Box(
-                                modifier = Modifier
-                                    .clip(CircleShape)
-                                    .background(Color(0xFF06231D))
-                                    .border(0.75.dp, SakinaLuxuryColors.ChampagneGold.copy(alpha = 0.6f), CircleShape)
-                                    .clickable(enabled = safeIdx > 0) { selectedAyahIdx = (safeIdx - 1).coerceAtLeast(0) }
-                                    .padding(horizontal = 8.dp, vertical = 3.dp)
-                            ) {
-                                Text("‹", color = if (safeIdx > 0) SakinaLuxuryColors.SoftGoldGlow else Color.Gray, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                            }
-                            Text(
-                                text = "${safeIdx + 1}/${pageAyahs.size.coerceAtLeast(1)}",
-                                color = SakinaOrbitalColors.WarmCream.copy(alpha = 0.72f),
-                                fontSize = 10.sp,
-                                fontFamily = SakinaNumeralFont
-                            )
-                            Box(
-                                modifier = Modifier
-                                    .clip(CircleShape)
-                                    .background(Color(0xFF06231D))
-                                    .border(0.75.dp, SakinaLuxuryColors.ChampagneGold.copy(alpha = 0.6f), CircleShape)
-                                    .clickable(enabled = safeIdx < pageAyahs.lastIndex) { selectedAyahIdx = (safeIdx + 1).coerceAtMost(pageAyahs.lastIndex) }
-                                    .padding(horizontal = 8.dp, vertical = 3.dp)
-                            ) {
-                                Text("›", color = if (safeIdx < pageAyahs.lastIndex) SakinaLuxuryColors.SoftGoldGlow else Color.Gray, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                            }
-                        }
-                    }
-
-                    // متن الآية المحدّدة بالضبط
-                    Text(
-                        text = if (ayahText.isNotBlank()) "$ayahText ﴿$ayahNum﴾" else "صفحة ${state.currentReaderPage}",
-                        color = SakinaOrbitalColors.WarmCream,
-                        fontSize = 15.sp,
-                        lineHeight = 26.sp,
-                        maxLines = 4,
-                        overflow = TextOverflow.Ellipsis,
-                        textAlign = TextAlign.Center,
-                        fontFamily = quranFontFamily,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(Color(0x66031210))
-                            .padding(horizontal = 10.dp, vertical = 8.dp)
+                            readerCtx.startActivity(Intent.createChooser(intent, "مشاركة الآية"))
+                            showLongPressDialog = false
+                        },
+                        Triple("نسخ", R.drawable.ic_bubble_copy) {
+                            val cm = readerCtx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                            cm.setPrimaryClip(ClipData.newPlainText("Quran", copyPayload))
+                            Toast.makeText(readerCtx, "تم نسخ الآية $ayahNum ✓", Toast.LENGTH_SHORT).show()
+                            showLongPressDialog = false
+                        },
+                        Triple("تجويد", R.drawable.ic_bubble_tajweed) { showBubbleTajweed = !showBubbleTajweed },
+                        Triple("تفسير", R.drawable.ic_bubble_tafsir) { showLongPressDialog = false; showPageTafsirDialog = true }
                     )
 
-                    // شرائح أحكام التجويد وأصول ورش المدمجة مباشرة في الفقاعة!
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        items(detectedRules) { (rTitle, rDesc) ->
-                            val isSel = activeBubbleRule?.first == rTitle
-                            Box(
+                    // نسب المواضع المقوّسة (6 فقاعات في قوس واحد رشيق صاعد فوق الآية)
+                    val xFracs = listOf(-0.42f, -0.26f, -0.09f, 0.09f, 0.26f, 0.42f)
+                    val yDps = listOf(64f, 24f, 4f, 4f, 24f, 64f)
+
+                    BoxWithConstraints(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(142.dp)
+                    ) {
+                        val boxW = maxWidth
+                        // خيوط النور الذهبية المنحنية الصاعدة من مركز الآية نحو كل فقاعة (22898.webp)
+                        Canvas(modifier = Modifier.fillMaxSize()) {
+                            val originX = size.width / 2f
+                            val originY = size.height
+                            for (i in xFracs.indices) {
+                                val targetX = originX + size.width * xFracs[i] * arcBloom
+                                val targetY = (yDps[i] + 26f).dp.toPx()
+                                val ctrlX = originX + (targetX - originX) * 0.35f
+                                val ctrlY = originY - (originY - targetY) * 0.55f
+                                val ray = Path().apply {
+                                    moveTo(originX, originY)
+                                    quadraticBezierTo(ctrlX, ctrlY, targetX, targetY)
+                                }
+                                drawPath(
+                                    path = ray,
+                                    brush = Brush.verticalGradient(
+                                        listOf(Color(0xBBFFF2C2), Color(0x666AE8B8), Color(0x22FFFFFF))
+                                    ),
+                                    style = Stroke(width = 1.6.dp.toPx(), cap = StrokeCap.Round)
+                                )
+                            }
+                        }
+
+                        // الفقاعات البلورية الست المرصّعة (مستخرجة بدقة من 22909.webp)
+                        for (i in arcBubbles.indices) {
+                            val (lbl, resId, onTap) = arcBubbles[i]
+                            val xOff = (boxW * xFracs[i]) * arcBloom
+                            val yOff = (yDps[i] * arcBloom).dp
+                            Column(
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(if (isSel) Color(0xFF145C49) else Color(0x99041815))
-                                    .border(0.8.dp, if (isSel) SakinaLuxuryColors.SoftGoldGlow else SakinaLuxuryColors.EmeraldGlow.copy(alpha = 0.55f), RoundedCornerShape(12.dp))
-                                    .clickable { activeBubbleRule = if (isSel) null else (rTitle to rDesc) }
-                                    .padding(horizontal = 9.dp, vertical = 4.dp)
+                                    .align(Alignment.TopCenter)
+                                    .absoluteOffset(x = xOff, y = yOff)
+                                    .alpha(arcBloom)
+                                    .clickable(onClick = onTap),
+                                horizontalAlignment = Alignment.CenterHorizontally
                             ) {
-                                Text("✦ $rTitle", color = SakinaLuxuryColors.EmeraldGlow, fontSize = 10.5.sp, fontWeight = FontWeight.Bold, fontFamily = bodyFontFamily)
+                                Image(
+                                    painter = painterResource(id = resId),
+                                    contentDescription = lbl,
+                                    contentScale = ContentScale.Fit,
+                                    modifier = Modifier.size(52.dp)
+                                )
+                                Text(
+                                    text = lbl,
+                                    color = SakinaLuxuryColors.SoftGoldGlow,
+                                    fontSize = 9.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    fontFamily = bodyFontFamily,
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(Color(0xDD051E1A))
+                                        .border(0.6.dp, SakinaLuxuryColors.ChampagneGold.copy(alpha = 0.55f), RoundedCornerShape(8.dp))
+                                        .padding(horizontal = 6.dp, vertical = 1.dp)
+                                )
                             }
                         }
                     }
 
-                    AnimatedVisibility(visible = activeBubbleRule != null) {
-                        activeBubbleRule?.let { (rt, rd) ->
-                            Text(
-                                text = "$rt: $rd",
-                                color = SakinaOrbitalColors.WarmCream.copy(alpha = 0.88f),
-                                fontSize = 11.sp,
-                                lineHeight = 17.sp,
-                                fontFamily = bodyFontFamily,
+                    // 2. شريط إضاءة الآية المحدّدة (متوهج زمردي-ذهبي مع مبدّل الآية ‹ › وشرائح التجويد المدمجة)
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth(0.95f)
+                            .clip(RoundedCornerShape(20.dp))
+                            .background(Brush.horizontalGradient(listOf(Color(0xEE0B3B30), Color(0xF20F4D3E), Color(0xEE0B3B30))))
+                            .border(1.1.dp, Brush.horizontalGradient(listOf(Color(0xFFE6C372), Color(0xFFFFF0B8), Color(0xFFE6C372))), RoundedCornerShape(20.dp))
+                            .padding(horizontal = 12.dp, vertical = 9.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(Brush.horizontalGradient(listOf(Color(0xFFD9AE58), Color(0xFFF5DC96))))
+                                        .padding(horizontal = 8.dp, vertical = 2.dp)
+                                ) {
+                                    Text("﴿$ayahNum﴾", color = Color(0xFF071A18), fontSize = 11.5.sp, fontWeight = FontWeight.ExtraBold, fontFamily = SakinaNumeralFont)
+                                }
+                                Text(
+                                    text = "${state.currentReaderSurah} · ص ${state.currentReaderPage}",
+                                    color = SakinaLuxuryColors.SoftGoldGlow,
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    fontFamily = headingFontFamily
+                                )
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Box(
+                                    modifier = Modifier
+                                        .clip(CircleShape)
+                                        .background(Color(0xAA041815))
+                                        .border(0.7.dp, SakinaLuxuryColors.ChampagneGold.copy(alpha = 0.65f), CircleShape)
+                                        .clickable(enabled = safeIdx > 0) { selectedAyahIdx = (safeIdx - 1).coerceAtLeast(0) }
+                                        .padding(horizontal = 8.dp, vertical = 2.dp)
+                                ) {
+                                    Text("‹", color = if (safeIdx > 0) SakinaLuxuryColors.SoftGoldGlow else Color.Gray, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                }
+                                Text("${safeIdx + 1}/${pageAyahs.size.coerceAtLeast(1)}", color = SakinaOrbitalColors.WarmCream.copy(alpha = 0.78f), fontSize = 10.sp, fontFamily = SakinaNumeralFont)
+                                Box(
+                                    modifier = Modifier
+                                        .clip(CircleShape)
+                                        .background(Color(0xAA041815))
+                                        .border(0.7.dp, SakinaLuxuryColors.ChampagneGold.copy(alpha = 0.65f), CircleShape)
+                                        .clickable(enabled = safeIdx < pageAyahs.lastIndex) { selectedAyahIdx = (safeIdx + 1).coerceAtMost(pageAyahs.lastIndex) }
+                                        .padding(horizontal = 8.dp, vertical = 2.dp)
+                                ) {
+                                    Text("›", color = if (safeIdx < pageAyahs.lastIndex) SakinaLuxuryColors.SoftGoldGlow else Color.Gray, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                        }
+
+                        Text(
+                            text = if (ayahText.isNotBlank()) "$ayahText ﴿$ayahNum﴾" else "صفحة ${state.currentReaderPage}",
+                            color = SakinaOrbitalColors.WarmCream,
+                            fontSize = 14.5.sp,
+                            lineHeight = 24.sp,
+                            maxLines = 3,
+                            overflow = TextOverflow.Ellipsis,
+                            textAlign = TextAlign.Center,
+                            fontFamily = quranFontFamily,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+
+                        // شرائح أحكام التجويد وأصول ورش المدمجة مباشرة في شريط الآية
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            items(detectedRules) { (rTitle, _) ->
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(Color(0xAA041915))
+                                        .border(0.75.dp, SakinaLuxuryColors.EmeraldGlow.copy(alpha = 0.65f), RoundedCornerShape(10.dp))
+                                        .clickable { showBubbleTajweed = !showBubbleTajweed }
+                                        .padding(horizontal = 8.dp, vertical = 3.dp)
+                                ) {
+                                    Text("✦ $rTitle", color = SakinaLuxuryColors.EmeraldGlow, fontSize = 10.sp, fontWeight = FontWeight.Bold, fontFamily = bodyFontFamily)
+                                }
+                            }
+                        }
+
+                        AnimatedVisibility(visible = showBubbleTajweed) {
+                            Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(12.dp))
-                                    .background(Color(0x88041714))
-                                    .padding(8.dp)
-                            )
-                        }
-                    }
-
-                    // شريط الإجراءات الخمسة العصرية للآية المحدّدة
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        val copyPayload = "$ayahText ﴿$ayahNum﴾ — ${state.currentReaderSurah}"
-                        val bubbleActions = listOf(
-                            "نسخ" to {
-                                val cm = readerCtx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                cm.setPrimaryClip(ClipData.newPlainText("Quran", copyPayload))
-                                Toast.makeText(readerCtx, "تم نسخ الآية $ayahNum ✓", Toast.LENGTH_SHORT).show()
-                                showLongPressDialog = false
-                            },
-                            "تفسير" to { showLongPressDialog = false; showPageTafsirDialog = true },
-                            "علامة" to { showLongPressDialog = false; showBookmarks10Dialog = true },
-                            "ملاحظة" to {
-                                val nSp = readerCtx.getSharedPreferences("nurqunoot_notes_v63", Context.MODE_PRIVATE)
-                                val oldN = nSp.getString("personal_tadabbur_note", "") ?: ""
-                                val appendedN = (if (oldN.isNotBlank()) "$oldN\n\n" else "") + "[${state.currentReaderSurah} · آية $ayahNum]: $ayahText"
-                                nSp.edit().putString("personal_tadabbur_note", appendedN).apply()
-                                Toast.makeText(readerCtx, "حُفظت الآية في ملاحظاتي ✓", Toast.LENGTH_SHORT).show()
-                                showLongPressDialog = false
-                            },
-                            "مشاركة" to {
-                                val intent = Intent(Intent.ACTION_SEND).apply {
-                                    type = "text/plain"
-                                    putExtra(Intent.EXTRA_TEXT, "$copyPayload (ص ${state.currentReaderPage}) · تطبيق نور قنوت")
-                                }
-                                readerCtx.startActivity(Intent.createChooser(intent, "مشاركة الآية"))
-                                showLongPressDialog = false
-                            }
-                        )
-                        for (i in bubbleActions.indices) {
-                            val (lbl, act) = bubbleActions[i]
-                            Box(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(14.dp))
-                                    .background(Brush.verticalGradient(listOf(Color(0xFF115241), Color(0xFF0A362C))))
-                                    .border(0.75.dp, SakinaLuxuryColors.SoftGoldGlow.copy(alpha = 0.65f), RoundedCornerShape(14.dp))
-                                    .clickable(onClick = act)
-                                    .padding(horizontal = 10.dp, vertical = 6.dp)
+                                    .background(Color(0xBB031412))
+                                    .padding(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
-                                Text(lbl, color = SakinaLuxuryColors.SoftGoldGlow, fontSize = 10.5.sp, fontWeight = FontWeight.Bold, fontFamily = bodyFontFamily)
+                                for (rIdx in detectedRules.indices) {
+                                    val (rt, rd) = detectedRules[rIdx]
+                                    Text("• $rt: $rd", color = SakinaOrbitalColors.WarmCream.copy(alpha = 0.90f), fontSize = 11.sp, lineHeight = 16.sp, fontFamily = bodyFontFamily)
+                                }
                             }
                         }
                     }
-
-                    Text(
-                        text = "المس أي مكان خارج الفقاعة للإغلاق",
-                        color = SakinaOrbitalColors.WarmCream.copy(alpha = 0.45f),
-                        fontSize = 9.5.sp,
-                        fontFamily = bodyFontFamily,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.fillMaxWidth()
-                    )
                 }
             }
         }
