@@ -502,36 +502,13 @@ fun SakinaBackIconButton(
     val theme = LocalSakinaTheme.current
     val lang = LocalSakinaLang.current
     val pill = RoundedCornerShape(20.dp)
-    Row(
+    SakinaTactileGoldCoinButton(
+        onClick = onClick,
+        size = 36.dp,
+        drawableRes = R.drawable.ic_quran_back_gold_3d,
+        contentDescription = sakinaTr(lang, "رجوع", "Back", "Retour", "Geri", "Kembali", "واپس"),
         modifier = modifier
-            .sakinaLuxuryGlassCard(
-                cornerRadius = 20.dp,
-                innerHairline = false,
-                emeraldFlare = false,
-                shimmer = false,
-                borderAlpha = 0.75f
-            )
-            .clip(pill)
-            .clickable { onClick() }
-            .padding(horizontal = 12.dp, vertical = 7.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(5.dp)
-    ) {
-        Icon(
-            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-            contentDescription = null,
-            tint = theme.accentBright,
-            modifier = Modifier.size(17.dp)
-        )
-        Text(
-            text = sakinaTr(lang, "رجوع", "Back", "Retour", "Geri", "Kembali", "واپس"),
-            fontFamily = SakinaBodyFont,
-            fontWeight = FontWeight.Bold,
-            fontSize = 12.sp,
-            color = theme.accentBright,
-            style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
-        )
-    }
+    )
 }
 
 // v19 Point 12: Redesigned 3D Brushed-Gold Embossed Drawer Trigger Buttons (identical & mirrored left/right)

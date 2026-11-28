@@ -181,7 +181,7 @@ fun SakinaCelestialCommandHub(
 
                 Spacer(modifier = Modifier.height(16.dp))
 
-                // v51 Option 3: مشكاة الأشرطة المقوّسة (مطابقة للمعاينة الثالثة بعرض متدرّج داخل باب المحراب)
+                // v75: نظام القوائم المتنوعة الفاخر (بطاقة رئيسية عريضة + بطاقتان توأمتان + أشرطة محرابية)
                 Column(
                     modifier = Modifier
                         .weight(1f)
@@ -190,14 +190,95 @@ fun SakinaCelestialCommandHub(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    for (idx in activeItems.indices) {
-                        val item = activeItems[idx]
-                        // تدرّج عرض رشيق يتبع انحناء قوس المحراب من القمة نحو الوسط
-                        val widthFraction = when (idx) {
-                            0 -> 0.84f
-                            activeItems.lastIndex -> 0.86f
-                            else -> 0.88f
+                    if (activeItems.isNotEmpty()) {
+                        val hero = activeItems[0]
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth(0.90f)
+                                .clip(RoundedCornerShape(20.dp))
+                                .background(
+                                    Brush.horizontalGradient(
+                                        listOf(Color(0xFF0E4B3B), Color(0xFF156953), Color(0xFF0A362C))
+                                    )
+                                )
+                                .border(1.1.dp, SakinaLuxuryColors.SoftGoldGlow.copy(alpha = 0.82f), RoundedCornerShape(20.dp))
+                                .clickable {
+                                    onDismiss()
+                                    hero.onClick()
+                                }
+                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            SakinaEmeraldGoldMedallion(drawableRes = hero.iconRes, size = 42.dp)
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = hero.title,
+                                    color = SakinaLuxuryColors.SoftGoldGlow,
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    fontFamily = SakinaHeadingFont,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = if (mode == CelestialHubMode.SETTINGS) "إدارة شاملة للتطبيق والتنبيهات" else "موسوعة موثّقة بأربعة أقسام متكاملة",
+                                    color = SakinaOrbitalColors.WarmCream.copy(alpha = 0.78f),
+                                    fontSize = 10.5.sp,
+                                    fontFamily = SakinaBodyFont,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            Text("✦", color = SakinaLuxuryColors.SoftGoldGlow, fontSize = 16.sp)
                         }
+                    }
+
+                    if (activeItems.size >= 3) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(0.90f),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            val pair = listOf(activeItems[1], activeItems[2])
+                            for (pIdx in pair.indices) {
+                                val tile = pair[pIdx]
+                                Column(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clip(RoundedCornerShape(18.dp))
+                                        .background(
+                                            Brush.verticalGradient(
+                                                listOf(Color(0xE60A362C), Color(0xE6051E1A))
+                                            )
+                                        )
+                                        .border(0.95.dp, SakinaLuxuryColors.ChampagneGold.copy(alpha = 0.65f), RoundedCornerShape(18.dp))
+                                        .clickable {
+                                            onDismiss()
+                                            tile.onClick()
+                                        }
+                                        .padding(horizontal = 10.dp, vertical = 12.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    SakinaEmeraldGoldMedallion(drawableRes = tile.iconRes, size = 36.dp)
+                                    Text(
+                                        text = tile.title,
+                                        color = SakinaLuxuryColors.SoftGoldGlow,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        fontFamily = SakinaHeadingFont,
+                                        textAlign = TextAlign.Center,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    val startIdx = if (activeItems.size >= 3) 3 else if (activeItems.isNotEmpty()) 1 else 0
+                    for (idx in startIdx until activeItems.size) {
+                        val item = activeItems[idx]
                         SakinaMihrabRibbonItem(
                             title = item.title,
                             iconRes = item.iconRes,
@@ -205,7 +286,7 @@ fun SakinaCelestialCommandHub(
                                 onDismiss()
                                 item.onClick()
                             },
-                            modifier = Modifier.fillMaxWidth(widthFraction)
+                            modifier = Modifier.fillMaxWidth(0.90f)
                         )
                     }
                 }

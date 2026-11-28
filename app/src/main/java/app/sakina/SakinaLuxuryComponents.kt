@@ -1,4 +1,8 @@
 package app.sakina
+import androidx.compose.ui.draw.rotate
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.AnimatedVisibility
 
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.animateColorAsState
@@ -668,7 +672,7 @@ fun SakinaGold3DSlider(
     val clamped = value.coerceIn(0f, 1f)
     Canvas(
         modifier = modifier
-            .height(26.dp)
+            .height(28.dp)
             .pointerInput(Unit) {
                 detectTapGestures { offset ->
                     val frac = (offset.x / size.width.toFloat()).coerceIn(0f, 1f)
@@ -684,60 +688,198 @@ fun SakinaGold3DSlider(
             }
     ) {
         val cy = size.height / 2f
-        val trackH = 6.dp.toPx()
-        val thumbR = 9.5.dp.toPx()
-        val leftX = thumbR
-        val rightX = (size.width - thumbR).coerceAtLeast(leftX + 1f)
-        val usableW = (rightX - leftX).coerceAtLeast(1f)
-        val activeX = leftX + usableW * clamped
+        val thumbR = 11.dp.toPx()
+        val trackH = 7.dp.toPx()
+        val startX = thumbR
+        val endX = (size.width - thumbR).coerceAtLeast(startX + 1f)
+        val trackW = (endX - startX).coerceAtLeast(1f)
+        val thumbX = startX + trackW * clamped
 
-        // 1. المسار الخلفي الزجاجي الغائر بحافة خفيفة
+        // 1. Recessed translucent obsidian-glass track (22684.jpg)
         drawRoundRect(
-            color = Color(0x661C3434),
-            topLeft = Offset(leftX, cy - trackH / 2f),
-            size = Size(usableW, trackH),
+            color = Color(0x66273A42),
+            topLeft = Offset(startX, cy - trackH / 2f),
+            size = Size(trackW, trackH),
             cornerRadius = CornerRadius(trackH / 2f, trackH / 2f)
         )
+        drawRoundRect(
+            color = Color(0x40FFFFFF),
+            topLeft = Offset(startX, cy - trackH / 2f),
+            size = Size(trackW, trackH),
+            cornerRadius = CornerRadius(trackH / 2f, trackH / 2f),
+            style = Stroke(width = 0.75.dp.toPx())
+        )
 
-        // 2. توهج ذهبي ناعم حول شريط التقدم النشط
-        if (clamped > 0.005f) {
+        // 2. Radiant outer golden bloom + 3D brushed metallic gold filled track
+        val fillW = (thumbX - startX).coerceAtLeast(0f)
+        if (fillW > 1f) {
             drawRoundRect(
-                color = Color(0x44F5DC8E),
-                topLeft = Offset(leftX, cy - trackH * 0.9f),
-                size = Size((activeX - leftX).coerceAtLeast(trackH), trackH * 1.8f),
+                color = Color(0x38F4CE6A),
+                topLeft = Offset(startX - 2.dp.toPx(), cy - trackH * 0.95f),
+                size = Size(fillW + 4.dp.toPx(), trackH * 1.9f),
                 cornerRadius = CornerRadius(trackH, trackH)
             )
             drawRoundRect(
                 brush = Brush.verticalGradient(
-                    colors = listOf(Color(0xFFFFF0B8), Color(0xFFE7C25D), Color(0xFFB88A2E)),
+                    colors = listOf(Color(0xFFFFF2B8), Color(0xFFF3C862), Color(0xFFC9902B)),
                     startY = cy - trackH / 2f,
                     endY = cy + trackH / 2f
                 ),
-                topLeft = Offset(leftX, cy - trackH / 2f),
-                size = Size((activeX - leftX).coerceAtLeast(trackH), trackH),
+                topLeft = Offset(startX, cy - trackH / 2f),
+                size = Size(fillW, trackH),
                 cornerRadius = CornerRadius(trackH / 2f, trackH / 2f)
             )
         }
 
-        // 3. الكرة الذهبية المعدنية ثلاثية الأبعاد (Thumb)
-        drawCircle(
-            color = Color(0x55F7DE8F),
-            radius = thumbR * 1.38f,
-            center = Offset(activeX, cy)
-        )
+        // 3. Soft golden halo behind 3D gold jewel sphere thumb
         drawCircle(
             brush = Brush.radialGradient(
-                colors = listOf(Color(0xFFFFF6CE), Color(0xFFE4BC58), Color(0xFF9E701E)),
-                center = Offset(activeX - thumbR * 0.3f, cy - thumbR * 0.3f),
-                radius = thumbR * 1.25f
+                colors = listOf(Color(0x70FFE89C), Color(0x00FFE89C)),
+                center = Offset(thumbX, cy),
+                radius = thumbR * 1.85f
+            ),
+            radius = thumbR * 1.85f,
+            center = Offset(thumbX, cy)
+        )
+        // Outer metallic gold bevel ring
+        drawCircle(
+            brush = Brush.linearGradient(
+                colors = listOf(Color(0xFFFFF7D2), Color(0xFFD5A03C), Color(0xFF7D5413)),
+                start = Offset(thumbX - thumbR, cy - thumbR),
+                end = Offset(thumbX + thumbR, cy + thumbR)
             ),
             radius = thumbR,
-            center = Offset(activeX, cy)
+            center = Offset(thumbX, cy)
         )
+        // Inner sculpted 3D gold orb
         drawCircle(
-            color = Color(0xCCFFF8DC),
-            radius = thumbR * 0.32f,
-            center = Offset(activeX - thumbR * 0.32f, cy - thumbR * 0.32f)
+            brush = Brush.radialGradient(
+                colors = listOf(Color(0xFFFFFFFF), Color(0xFFFFEBA8), Color(0xFFD9A643), Color(0xFF8C5F18)),
+                center = Offset(thumbX - thumbR * 0.28f, cy - thumbR * 0.28f),
+                radius = thumbR * 1.15f
+            ),
+            radius = thumbR * 0.84f,
+            center = Offset(thumbX, cy)
         )
+        // Specular gleam dot
+        drawCircle(
+            color = Color(0xEEFFFFFF),
+            radius = thumbR * 0.22f,
+            center = Offset(thumbX - thumbR * 0.28f, cy - thumbR * 0.30f)
+        )
+    }
+}
+
+/**
+ * أيقونة ميدالية زمردية-ذهبية منحوتة صغيرة للاستخدام داخل التبويبات والقوائم (v75).
+ */
+@Composable
+fun SakinaEmeraldGoldMedallion(
+    @androidx.annotation.DrawableRes drawableRes: Int,
+    size: Dp = 28.dp,
+    modifier: Modifier = Modifier
+) {
+    Box(
+        modifier = modifier
+            .size(size)
+            .clip(CircleShape)
+            .border(0.85.dp, SakinaLuxuryColors.ChampagneGold.copy(alpha = 0.65f), CircleShape),
+        contentAlignment = Alignment.Center
+    ) {
+        Image(
+            painter = painterResource(id = drawableRes),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize()
+        )
+    }
+}
+
+/**
+ * قسم قابل للتوسع والانبثاق السلس بتصميم زمردي-ذهبي موحّد لتخفيف ازدحام الشاشات (v75).
+ */
+@Composable
+fun SakinaExpandableLuxurySection(
+    title: String,
+    subtitle: String = "",
+    @androidx.annotation.DrawableRes iconRes: Int? = null,
+    expanded: Boolean,
+    onToggle: () -> Unit,
+    modifier: Modifier = Modifier,
+    trailingBadge: (@Composable () -> Unit)? = null,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    val chevronAngle by animateFloatAsState(
+        targetValue = if (expanded) 180f else 0f,
+        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+        label = "expandChevron"
+    )
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .background(
+                Brush.horizontalGradient(
+                    listOf(Color(0xEE06221E), Color(0xEE0B342B), Color(0xEE06221E))
+                )
+            )
+            .border(0.95.dp, SakinaLuxuryColors.ChampagneGold.copy(alpha = 0.58f), RoundedCornerShape(18.dp))
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(onClick = onToggle)
+                .padding(horizontal = 12.dp, vertical = 9.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            if (iconRes != null) {
+                SakinaEmeraldGoldMedallion(drawableRes = iconRes, size = 30.dp)
+            }
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    color = SakinaLuxuryColors.SoftGoldGlow,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                    fontFamily = SakinaHeadingFont,
+                    maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                )
+                if (subtitle.isNotBlank()) {
+                    Text(
+                        text = subtitle,
+                        color = SakinaOrbitalColors.WarmCream.copy(alpha = 0.74f),
+                        fontSize = 10.5.sp,
+                        fontFamily = SakinaBodyFont,
+                        maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                    )
+                }
+            }
+            if (trailingBadge != null) {
+                trailingBadge()
+            }
+            Text(
+                text = "▾",
+                color = SakinaLuxuryColors.ChampagneGold,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.rotate(chevronAngle)
+            )
+        }
+        AnimatedVisibility(
+            visible = expanded,
+            enter = expandVertically(animationSpec = spring(stiffness = Spring.StiffnessMediumLow)),
+            exit = shrinkVertically(animationSpec = spring(stiffness = Spring.StiffnessMediumLow))
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 12.dp, end = 12.dp, bottom = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                content = content
+            )
+        }
     }
 }

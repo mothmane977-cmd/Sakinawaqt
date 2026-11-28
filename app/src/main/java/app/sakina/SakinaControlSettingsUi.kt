@@ -220,16 +220,13 @@ fun SakinaControlSettingsScreen(
 
             // 1. ترويسة نظيفة بزر رجوع واحد فقط (بدون شريط تنقل سفلي)
             Box(modifier = Modifier.fillMaxWidth()) {
-                IconButton(
+                SakinaTactileGoldCoinButton(
                     onClick = onBackClick,
+                    size = 36.dp,
+                    drawableRes = R.drawable.ic_quran_back_gold_3d,
+                    contentDescription = strings.backDesc,
                     modifier = Modifier.align(Alignment.CenterStart)
-                ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                        contentDescription = strings.backDesc,
-                        tint = SakinaOrbitalColors.ChampagneGold
-                    )
-                }
+                )
 
                 Text(
                     text = strings.screenTitle,

@@ -610,17 +610,17 @@ fun HomeScreen(ctx: Context, openAfterPrayer: Boolean = false) {
                                         }
                                     }
 
-                                    if (extraSection == ExtraSection.NONE && !(currentTab == SakinaNavTab.HOME && useOrbitalHome) && !(currentTab == SakinaNavTab.QURAN && isMushafReadingFullScreen)) {
+                                    if (extraSection == ExtraSection.NONE && !(currentTab == SakinaNavTab.QURAN && isMushafReadingFullScreen)) {
                                         // v74: توحيد زرّي الإعدادات وتبديل اللغة في كل الشاشات من معدن الذهب ثلاثي الأبعاد
                                         SakinaTactileGoldCoinButton(
                                             onClick = { celestialHubMode = CelestialHubMode.SETTINGS },
-                                            size = 40.dp,
+                                            size = 36.dp,
                                             drawableRes = R.drawable.ic_3d_settings_coin_gold,
                                             contentDescription = sakinaTr(currentLang, "التحكم والإعدادات", "Settings", "Paramètres", "Ayarlar", "Pengaturan", "ترتیبات"),
                                             modifier = Modifier
                                                 .align(AbsoluteAlignment.TopRight)
                                                 .statusBarsPadding()
-                                                .padding(end = 16.dp, top = 12.dp)
+                                                .padding(end = 22.dp, top = 14.dp)
                                         )
 
                                         SakinaTactileGoldCoinButton(
@@ -629,13 +629,13 @@ fun HomeScreen(ctx: Context, openAfterPrayer: Boolean = false) {
                                                 currentLang = next
                                                 sp.edit().putString("app_lang", next.code).apply()
                                             },
-                                            size = 40.dp,
+                                            size = 36.dp,
                                             drawableRes = R.drawable.ic_3d_lang_coin_gold,
                                             contentDescription = "Language",
                                             modifier = Modifier
                                                 .align(AbsoluteAlignment.TopLeft)
                                                 .statusBarsPadding()
-                                                .padding(start = 16.dp, top = 12.dp)
+                                                .padding(start = 22.dp, top = 14.dp)
                                         ) {
                                             Text(
                                                 text = currentLang.code.uppercase(),
@@ -675,6 +675,10 @@ fun HomeScreen(ctx: Context, openAfterPrayer: Boolean = false) {
                                         mode = celestialHubMode,
                                         lang = currentLang,
                                         worshipPortals = listOf(
+                                            CelestialPortalItem(sakinaTr(currentLang, "ركن السنة النبوية", "Prophetic Sunnah", "Sunna Prophétique", "Sünnet Köşesi", "Sunnah Nabi", "سنت نبوی"), R.drawable.ic_3d_quran_stand) {
+                                                lastHubMode = CelestialHubMode.WORSHIP
+                                                extraSection = ExtraSection.SUNNAH
+                                            },
                                             CelestialPortalItem(sakinaTr(currentLang, "التقويم الهجري", "Hijri Calendar", "Calendrier Hégirien", "Hicri Takvim", "Kalender Hijriah", "ہجری کیلنڈر"), R.drawable.ic_3d_calendar_crescent) {
                                                 extraSection = ExtraSection.NONE; currentTab = SakinaNavTab.CALENDAR
                                             },
@@ -696,9 +700,6 @@ fun HomeScreen(ctx: Context, openAfterPrayer: Boolean = false) {
                                             CelestialPortalItem(sakinaTr(currentLang, "سكينة القلب", "Heart Card Studio", "Carte Sakina", "Kalp Kartı", "Kartu Sakina", "سکینہ کارڈ"), R.drawable.ic_3d_lantern) {
                                                 lastHubMode = CelestialHubMode.WORSHIP
                                                 extraSection = ExtraSection.HEART_CARD
-                                            },
-                                            CelestialPortalItem(sakinaTr(currentLang, "السنن اليومية", "Daily Sunnah", "Sunna", "Sünnetler", "Sunnah", "سنن"), R.drawable.ic_3d_quran_stand) {
-                                                extraSection = ExtraSection.SUNNAH
                                             },
                                             CelestialPortalItem(sakinaTr(currentLang, "أقرب المساجد", "Nearby Mosques", "Mosquées", "Camiler", "Masjid", "قریبی مساجد"), R.drawable.ic_3d_mosque) {
                                                 try {

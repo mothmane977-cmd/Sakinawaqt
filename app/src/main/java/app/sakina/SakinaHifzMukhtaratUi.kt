@@ -196,26 +196,27 @@ private fun RecitersAndOfflineSection(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(velvetBg)
-                    .border(1.dp, goldBorder, RoundedCornerShape(16.dp))
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(Brush.horizontalGradient(listOf(Color(0xFF0B3C31), Color(0xFF125A48), Color(0xFF072520))))
+                    .border(1.1.dp, SakinaLuxuryColors.SoftGoldGlow.copy(alpha = 0.75f), RoundedCornerShape(20.dp))
                     .clickable(onClick = onReciterClick)
-                    .padding(horizontal = 12.dp, vertical = 9.dp),
+                    .padding(horizontal = 14.dp, vertical = 11.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
+                SakinaEmeraldGoldMedallion(drawableRes = R.drawable.ic_3d_mic, size = 40.dp)
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("القارئ النشط حالياً", color = SakinaOrbitalColors.WarmCream.copy(alpha = 0.7f), fontSize = 10.5.sp, fontFamily = bodyFontFamily)
-                    Text(state.player.reciterName, color = SakinaLuxuryColors.SoftGoldGlow, fontSize = 14.5.sp, fontWeight = FontWeight.Bold, fontFamily = headingFontFamily)
+                    Text("القارئ النشط حالياً", color = SakinaOrbitalColors.WarmCream.copy(alpha = 0.75f), fontSize = 10.5.sp, fontFamily = bodyFontFamily)
+                    Text(state.player.reciterName, color = SakinaLuxuryColors.SoftGoldGlow, fontSize = 15.sp, fontWeight = FontWeight.Bold, fontFamily = headingFontFamily, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(12.dp))
                         .background(SakinaLuxuryPalette.MetallicGoldButtonBrush)
                         .clickable(onClick = onExpandPlayerClick)
-                        .padding(horizontal = 11.dp, vertical = 5.dp)
+                        .padding(horizontal = 11.dp, vertical = 6.dp)
                 ) {
-                    Text("المشغّل الماسي", color = Color(0xFF071A18), fontSize = 10.5.sp, fontWeight = FontWeight.Bold, fontFamily = bodyFontFamily)
+                    Text("المشغّل", color = Color(0xFF071A18), fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, fontFamily = bodyFontFamily)
                 }
             }
         }
@@ -249,31 +250,57 @@ private fun RecitersAndOfflineSection(
         }
 
         item(key = "rec_cards") {
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                items(filteredReciters) { (rName, rStyle) ->
-                    Column(
-                        modifier = Modifier
-                            .width(126.dp)
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(velvetBg)
-                            .border(0.8.dp, goldBorder.copy(alpha = 0.5f), RoundedCornerShape(14.dp))
-                            .clickable(onClick = onReciterClick)
-                            .padding(horizontal = 10.dp, vertical = 8.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                // نمط 1: بطاقتان توأمتان مقوّستان لأبرز القراء
+                if (filteredReciters.size >= 2) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(30.dp)
-                                .clip(CircleShape)
-                                .background(Color(0xFF0E4B3B))
-                                .border(0.8.dp, SakinaLuxuryColors.SoftGoldGlow, CircleShape),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text("۞", color = SakinaLuxuryColors.SoftGoldGlow, fontSize = 14.sp)
+                        val topTwo = filteredReciters.take(2)
+                        for (i in topTwo.indices) {
+                            val (rName, rStyle) = topTwo[i]
+                            Column(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp, bottomStart = 14.dp, bottomEnd = 14.dp))
+                                    .background(Brush.verticalGradient(listOf(Color(0xFF0B372D), Color(0xFF051C18))))
+                                    .border(0.95.dp, goldBorder, RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp, bottomStart = 14.dp, bottomEnd = 14.dp))
+                                    .clickable(onClick = onReciterClick)
+                                    .padding(horizontal = 10.dp, vertical = 12.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                SakinaEmeraldGoldMedallion(
+                                    drawableRes = if (i == 0) R.drawable.ic_3d_quran_stand else R.drawable.ic_3d_mosque,
+                                    size = 38.dp
+                                )
+                                Text(rName, color = SakinaLuxuryColors.SoftGoldGlow, fontSize = 12.sp, fontWeight = FontWeight.Bold, fontFamily = headingFontFamily, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(rStyle, color = SakinaOrbitalColors.WarmCream.copy(alpha = 0.72f), fontSize = 10.sp, fontFamily = bodyFontFamily, maxLines = 1)
+                            }
                         }
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(rName, color = SakinaLuxuryColors.SoftGoldGlow, fontSize = 11.sp, fontWeight = FontWeight.Bold, fontFamily = bodyFontFamily, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(rStyle, color = SakinaOrbitalColors.WarmCream.copy(alpha = 0.7f), fontSize = 9.5.sp, fontFamily = bodyFontFamily, maxLines = 1)
+                    }
+                }
+                // نمط 2: كبسولات أفقية رشيقة لبقية القراء
+                val rest = if (filteredReciters.size > 2) filteredReciters.drop(2) else filteredReciters
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(rest) { (rName, rStyle) ->
+                        Row(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(24.dp))
+                                .background(velvetBg)
+                                .border(0.85.dp, goldBorder.copy(alpha = 0.55f), RoundedCornerShape(24.dp))
+                                .clickable(onClick = onReciterClick)
+                                .padding(horizontal = 11.dp, vertical = 7.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            SakinaEmeraldGoldMedallion(drawableRes = R.drawable.ic_3d_mic, size = 28.dp)
+                            Column {
+                                Text(rName, color = SakinaLuxuryColors.SoftGoldGlow, fontSize = 11.5.sp, fontWeight = FontWeight.Bold, fontFamily = bodyFontFamily, maxLines = 1)
+                                Text(rStyle, color = SakinaOrbitalColors.WarmCream.copy(alpha = 0.70f), fontSize = 9.5.sp, fontFamily = bodyFontFamily, maxLines = 1)
+                            }
+                        }
                     }
                 }
             }

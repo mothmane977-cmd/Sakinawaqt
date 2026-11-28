@@ -116,6 +116,8 @@ import androidx.compose.material3.LinearProgressIndicator
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -408,7 +410,7 @@ fun SakinaLuminousQuranScreen(
             }
 
             if (!state.isReaderOpen) {
-                Spacer(modifier = Modifier.height(6.dp))
+                Spacer(modifier = Modifier.height(2.dp))
                 KineticWaveMiniPlayer(
                     player = state.player,
                     strings = strings,
@@ -640,12 +642,13 @@ private fun QuranIndexPortalContent(
             modifier = Modifier.fillMaxWidth().weight(1f),
             contentPadding = PaddingValues(bottom = 6.dp)
         ) {
-            // 0. بطاقة تحميل صفحات المصحف المطبوع 1080px WebP أوفلاين (حفص / ورش) — v74
+            // 0. كبسولة منسدلة رشيقة لتحميل صفحات المصحف المطبوع 1080px (خلفية + استكمال + فحص Releases) — v75
             item(key = "mushaf_printed_packs_hub") {
                 val packProg by SakinaPrintedMushafEngine.state.collectAsState()
                 val packScope = rememberCoroutineScope()
                 var packRefreshTick by remember { mutableIntStateOf(0) }
                 var packsExpanded by remember { mutableStateOf(false) }
+                var availabilityNote by remember { mutableStateOf<String?>(null) }
                 val activePack = PrintedMushafPack.forRiwayah(state.riwayah)
                 val activeReady = remember(state.riwayah, packProg.extractedPages, packProg.isDownloading, packProg.isExtracting, packRefreshTick) {
                     SakinaPrintedMushafEngine.isPackReady(portalCtx, activePack)
@@ -653,82 +656,38 @@ private fun QuranIndexPortalContent(
                 val activeCount = remember(state.riwayah, packProg.extractedPages, packRefreshTick) {
                     SakinaPrintedMushafEngine.downloadedPageCount(portalCtx, activePack)
                 }
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(bottom = 8.dp)
-                        .clip(RoundedCornerShape(18.dp))
-                        .background(
-                            Brush.horizontalGradient(
-                                listOf(Color(0xFF072520), Color(0xFF0C3B31), Color(0xFF072520))
-                            )
-                        )
-                        .border(1.dp, SakinaLuxuryColors.ChampagneGold.copy(alpha = 0.60f), RoundedCornerShape(18.dp))
-                        .padding(horizontal = 12.dp, vertical = 10.dp)
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { packsExpanded = !packsExpanded },
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = if (activeReady) "✓ المصحف المطبوع 1080px جاهز أوفلاين"
-                                else "⬇ تحميل صفحات المصحف المطبوع (1080px)",
-                                color = SakinaLuxuryColors.SoftGoldGlow,
-                                fontSize = 12.5.sp,
-                                fontWeight = FontWeight.Bold,
-                                fontFamily = headingFontFamily
-                            )
-                            Text(
-                                text = if (activeReady) "${activePack.titleAr} · 604 صفحة عالية الدقة شفافة الخلفية"
-                                else "${activePack.titleAr} (${activeCount}/604 صفحة) · اضغط للتحميل أو إدارة الحزمتين",
-                                color = SakinaOrbitalColors.WarmCream.copy(alpha = 0.80f),
-                                fontSize = 10.5.sp,
-                                fontFamily = bodyFontFamily,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(8.dp))
-                        if (!activeReady && !packProg.isDownloading && !packProg.isExtracting) {
+                val isBusyAny = packProg.isDownloading || packProg.isExtracting
+                val pctGlobal = if (packProg.isExtracting) (packProg.extractedPages / 604f).coerceIn(0f, 1f)
+                else packProg.progressFraction.coerceIn(0f, 1f)
+
+                SakinaExpandableLuxurySection(
+                    title = if (activeReady) "المصحف المطبوع 1080px · جاهز أوفلاين ✓"
+                    else if (isBusyAny) (packProg.statusNote ?: "جاري التحميل في الخلفية ${(pctGlobal * 100).toInt()}%")
+                    else "تحميل صفحات المصحف المطبوع (1080px)",
+                    subtitle = if (activeReady) "${activePack.titleAr} · 604 صفحة عالية الدقة"
+                    else "${activePack.titleAr} ($activeCount/604) · يدعم الاستكمال في الخلفية",
+                    iconRes = R.drawable.ic_3d_quran_stand,
+                    expanded = packsExpanded,
+                    onToggle = { packsExpanded = !packsExpanded },
+                    modifier = Modifier.padding(bottom = 8.dp),
+                    trailingBadge = if (!activeReady && !isBusyAny) {
+                        {
                             Box(
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(12.dp))
+                                    .clip(RoundedCornerShape(10.dp))
                                     .background(Brush.horizontalGradient(listOf(Color(0xFFD9AE58), Color(0xFFF3D58A))))
                                     .clickable {
                                         packsExpanded = true
-                                        packScope.launch {
-                                            SakinaPrintedMushafEngine.downloadAndExtractPack(portalCtx, activePack)
-                                            packRefreshTick++
-                                        }
+                                        SakinaPrintedMushafEngine.startBackgroundDownload(portalCtx, activePack)
                                     }
-                                    .padding(horizontal = 11.dp, vertical = 6.dp)
+                                    .padding(horizontal = 9.dp, vertical = 4.dp)
                             ) {
-                                Text(
-                                    text = "تحميل",
-                                    color = Color(0xFF071A18),
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    fontFamily = bodyFontFamily
-                                )
+                                Text("تحميل", color = Color(0xFF071A18), fontSize = 10.5.sp, fontWeight = FontWeight.ExtraBold, fontFamily = bodyFontFamily)
                             }
-                        } else {
-                            Text(
-                                text = if (packsExpanded) "▲" else "▼",
-                                color = SakinaLuxuryColors.ChampagneGold,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold
-                            )
                         }
-                    }
-
-                    if (packProg.isDownloading || packProg.isExtracting) {
-                        Spacer(modifier = Modifier.height(7.dp))
-                        val pct = if (packProg.isExtracting) (packProg.extractedPages / 604f).coerceIn(0f, 1f)
-                        else packProg.progressFraction.coerceIn(0f, 1f)
+                    } else null
+                ) {
+                    if (isBusyAny) {
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -738,16 +697,15 @@ private fun QuranIndexPortalContent(
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .fillMaxWidth(pct)
+                                    .fillMaxWidth(pctGlobal.coerceAtLeast(0.03f))
                                     .fillMaxHeight()
                                     .clip(RoundedCornerShape(3.dp))
                                     .background(Brush.horizontalGradient(listOf(Color(0xFFD9AE58), Color(0xFFF5DC96))))
                             )
                         }
-                        Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = if (packProg.isExtracting) "جاري فك الصفحات: ${packProg.extractedPages} / 604 صفحة"
-                            else "جاري تحميل الحزمة: ${(pct * 100).toInt()}%",
+                            text = packProg.statusNote ?: if (packProg.isExtracting) "جاري فك الصفحات: ${packProg.extractedPages} / 604"
+                            else "تحميل في الخلفية: ${(pctGlobal * 100).toInt()}%",
                             color = SakinaLuxuryColors.SoftGoldGlow,
                             fontSize = 10.5.sp,
                             fontFamily = bodyFontFamily
@@ -756,7 +714,6 @@ private fun QuranIndexPortalContent(
 
                     val errMsgTop: String = packProg.errorMessage ?: ""
                     if (errMsgTop.isNotBlank()) {
-                        Spacer(modifier = Modifier.height(5.dp))
                         Text(
                             text = errMsgTop,
                             color = Color(0xFFFF9B85),
@@ -765,94 +722,111 @@ private fun QuranIndexPortalContent(
                         )
                     }
 
-                    if (packsExpanded) {
-                        Spacer(modifier = Modifier.height(8.dp))
-                        for (pk in PrintedMushafPack.values()) {
-                            val pkReady = remember(pk, packProg.extractedPages, packProg.isDownloading, packRefreshTick) {
-                                SakinaPrintedMushafEngine.isPackReady(portalCtx, pk)
-                            }
-                            val pkPages = remember(pk, packProg.extractedPages, packRefreshTick) {
-                                SakinaPrintedMushafEngine.downloadedPageCount(portalCtx, pk)
-                            }
-                            val isBusy = (packProg.isDownloading || packProg.isExtracting) && packProg.activePack == pk
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(vertical = 3.dp)
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(Color(0xAA041815))
-                                    .border(0.75.dp, SakinaLuxuryColors.ChampagneGold.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
-                                    .padding(horizontal = 10.dp, vertical = 7.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = pk.titleAr,
-                                        color = SakinaOrbitalColors.WarmCream,
-                                        fontSize = 11.5.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        fontFamily = bodyFontFamily
-                                    )
-                                    Text(
-                                        text = if (pkReady) "جاهز بالكامل · 604 صفحة (${pk.approxSizeLabel})"
-                                        else "${pk.subtitleAr} · ${pk.approxSizeLabel} ($pkPages/604)",
-                                        color = SakinaOrbitalColors.WarmCream.copy(alpha = 0.72f),
-                                        fontSize = 10.sp,
-                                        fontFamily = bodyFontFamily
-                                    )
+                    // زر فحص توفر الحزمتين في GitHub Releases
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = availabilityNote ?: "فحص توفر حزم حفص وورش في Releases",
+                            color = SakinaOrbitalColors.WarmCream.copy(alpha = 0.78f),
+                            fontSize = 10.sp,
+                            fontFamily = bodyFontFamily,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(9.dp))
+                                .background(Color(0xFF0E4B3B))
+                                .border(0.7.dp, SakinaLuxuryColors.ChampagneGold.copy(alpha = 0.6f), RoundedCornerShape(9.dp))
+                                .clickable {
+                                    availabilityNote = "جاري فحص Releases..."
+                                    packScope.launch {
+                                        availabilityNote = SakinaPrintedMushafEngine.checkReleasesAvailability()
+                                    }
                                 }
-                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    if (pkReady) {
-                                        Box(
-                                            modifier = Modifier
-                                                .clip(RoundedCornerShape(9.dp))
-                                                .background(Color(0xFF0F4C3A))
-                                                .border(0.7.dp, SakinaLuxuryColors.SoftGoldGlow, RoundedCornerShape(9.dp))
-                                                .clickable {
-                                                    onRiwayahChange(pk.riwayah)
-                                                    onOpenPageClick(state.lastReadPage.coerceIn(1, 604))
-                                                }
-                                                .padding(horizontal = 9.dp, vertical = 5.dp)
-                                        ) {
-                                            Text("فتح", color = SakinaLuxuryColors.SoftGoldGlow, fontSize = 10.5.sp, fontWeight = FontWeight.Bold, fontFamily = bodyFontFamily)
-                                        }
-                                        Box(
-                                            modifier = Modifier
-                                                .clip(RoundedCornerShape(9.dp))
-                                                .background(Color(0x33FF6B6B))
-                                                .clickable {
-                                                    SakinaPrintedMushafEngine.deletePack(portalCtx, pk)
-                                                    packRefreshTick++
-                                                }
-                                                .padding(horizontal = 8.dp, vertical = 5.dp)
-                                        ) {
-                                            Text("حذف", color = Color(0xFFFFA59E), fontSize = 10.sp, fontFamily = bodyFontFamily)
-                                        }
-                                    } else {
-                                        Box(
-                                            modifier = Modifier
-                                                .clip(RoundedCornerShape(9.dp))
-                                                .background(
-                                                    if (isBusy) Brush.horizontalGradient(listOf(Color(0xFF28423B), Color(0xFF28423B)))
-                                                    else Brush.horizontalGradient(listOf(Color(0xFFD9AE58), Color(0xFFF3D58A)))
-                                                )
-                                                .clickable(enabled = !packProg.isDownloading && !packProg.isExtracting) {
-                                                    packScope.launch {
-                                                        SakinaPrintedMushafEngine.downloadAndExtractPack(portalCtx, pk)
-                                                        packRefreshTick++
-                                                    }
-                                                }
-                                                .padding(horizontal = 10.dp, vertical = 5.dp)
-                                        ) {
-                                            Text(
-                                                text = if (isBusy) "جاري..." else "⬇ تحميل",
-                                                color = if (isBusy) SakinaOrbitalColors.WarmCream else Color(0xFF071A18),
-                                                fontSize = 10.5.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                fontFamily = bodyFontFamily
+                                .padding(horizontal = 9.dp, vertical = 4.dp)
+                        ) {
+                            Text("فحص Releases", color = SakinaLuxuryColors.SoftGoldGlow, fontSize = 10.sp, fontWeight = FontWeight.Bold, fontFamily = bodyFontFamily)
+                        }
+                    }
+
+                    for (pk in PrintedMushafPack.values()) {
+                        val pkReady = remember(pk, packProg.extractedPages, packProg.isDownloading, packRefreshTick) {
+                            SakinaPrintedMushafEngine.isPackReady(portalCtx, pk)
+                        }
+                        val pkPages = remember(pk, packProg.extractedPages, packRefreshTick) {
+                            SakinaPrintedMushafEngine.downloadedPageCount(portalCtx, pk)
+                        }
+                        val isBusy = isBusyAny && packProg.activePack == pk
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(Color(0xAA041815))
+                                .border(0.75.dp, SakinaLuxuryColors.ChampagneGold.copy(alpha = 0.38f), RoundedCornerShape(12.dp))
+                                .padding(horizontal = 10.dp, vertical = 7.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(pk.titleAr, color = SakinaOrbitalColors.WarmCream, fontSize = 11.5.sp, fontWeight = FontWeight.Bold, fontFamily = bodyFontFamily)
+                                Text(
+                                    text = if (pkReady) "جاهز بالكامل · 604 صفحة (${pk.approxSizeLabel})"
+                                    else "${pk.subtitleAr} · ($pkPages/604)",
+                                    color = SakinaOrbitalColors.WarmCream.copy(alpha = 0.72f),
+                                    fontSize = 10.sp,
+                                    fontFamily = bodyFontFamily
+                                )
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                if (pkReady) {
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(9.dp))
+                                            .background(Color(0xFF0F4C3A))
+                                            .border(0.7.dp, SakinaLuxuryColors.SoftGoldGlow, RoundedCornerShape(9.dp))
+                                            .clickable {
+                                                onRiwayahChange(pk.riwayah)
+                                                onOpenPageClick(state.lastReadPage.coerceIn(1, 604))
+                                            }
+                                            .padding(horizontal = 9.dp, vertical = 5.dp)
+                                    ) {
+                                        Text("فتح", color = SakinaLuxuryColors.SoftGoldGlow, fontSize = 10.5.sp, fontWeight = FontWeight.Bold, fontFamily = bodyFontFamily)
+                                    }
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(9.dp))
+                                            .background(Color(0x33FF6B6B))
+                                            .clickable {
+                                                SakinaPrintedMushafEngine.deletePack(portalCtx, pk)
+                                                packRefreshTick++
+                                            }
+                                            .padding(horizontal = 8.dp, vertical = 5.dp)
+                                    ) {
+                                        Text("حذف", color = Color(0xFFFFA59E), fontSize = 10.sp, fontFamily = bodyFontFamily)
+                                    }
+                                } else {
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(9.dp))
+                                            .background(
+                                                if (isBusy) Brush.horizontalGradient(listOf(Color(0xFF28423B), Color(0xFF28423B)))
+                                                else Brush.horizontalGradient(listOf(Color(0xFFD9AE58), Color(0xFFF3D58A)))
                                             )
-                                        }
+                                            .clickable(enabled = !isBusyAny) {
+                                                SakinaPrintedMushafEngine.startBackgroundDownload(portalCtx, pk)
+                                            }
+                                            .padding(horizontal = 10.dp, vertical = 5.dp)
+                                    ) {
+                                        Text(
+                                            text = if (isBusy) "جاري..." else "⬇ تحميل",
+                                            color = if (isBusy) SakinaOrbitalColors.WarmCream else Color(0xFF071A18),
+                                            fontSize = 10.5.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            fontFamily = bodyFontFamily
+                                        )
                                     }
                                 }
                             }
@@ -1534,32 +1508,33 @@ private fun SurahIndexRow(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 24.dp, vertical = 8.dp),
+                .padding(horizontal = 18.dp, vertical = 7.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            // 1. يميناً: النجمة المثمنة الذهبية + اسم السورة بمساحة رحبة لا تُبتر أبداً
+            // 1. يميناً: النجمة المثمنة الذهبية + اسم السورة الكامل دون أي بتر (v75)
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.weight(1.42f)
+                modifier = Modifier.weight(1.85f)
             ) {
                 OctagonalNumberBadge(number = surah.number, bodyFontFamily = bodyFontFamily)
-                Spacer(modifier = Modifier.width(6.dp))
+                Spacer(modifier = Modifier.width(5.dp))
                 if (onTogglePin != null) {
                     Text(
                         text = if (isPinned) "📌" else "☆",
                         color = if (isPinned) SakinaLuxuryColors.SoftGoldGlow else SakinaOrbitalColors.WarmCream.copy(alpha = 0.45f),
-                        fontSize = 12.sp,
-                        modifier = Modifier.clickable { onTogglePin() }.padding(end = 4.dp)
+                        fontSize = 11.5.sp,
+                        modifier = Modifier.clickable { onTogglePin() }.padding(end = 3.dp)
                     )
                 }
                 Text(
                     text = if (hasBookmark) "${surah.arabicName} 🔖" else surah.arabicName,
                     color = SakinaLuxuryColors.SoftGoldGlow,
-                    fontSize = 15.5.sp,
+                    fontSize = 14.5.sp,
                     fontWeight = FontWeight.Bold,
                     fontFamily = headingFontFamily,
-                    maxLines = 1
+                    maxLines = 1,
+                    softWrap = false
                 )
             }
 
@@ -3023,7 +2998,7 @@ private fun KineticWaveMiniPlayer(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(86.dp)
+            .height(62.dp)
             .clickable(onClick = onExpandClick)
     ) {
         Image(
@@ -3036,22 +3011,22 @@ private fun KineticWaveMiniPlayer(
             Box(
                 modifier = Modifier
                     .align(Alignment.BottomStart)
-                    .padding(horizontal = 18.dp, vertical = 5.dp)
+                    .padding(horizontal = 18.dp, vertical = 3.dp)
                     .fillMaxWidth(progressFraction)
-                    .height(2.2.dp)
+                    .height(2.dp)
                     .background(SakinaOrbitalColors.SoftGoldGlow)
             )
 
             Row(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp),
+                    .padding(start = 14.dp, end = 14.dp, top = 10.dp, bottom = 5.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Box(
                     modifier = Modifier
-                        .size(40.dp)
+                        .size(34.dp)
                         .clip(CircleShape)
                         .clickable {
                             when (player.audioStatus) {
@@ -3481,15 +3456,20 @@ data class PrintedMushafProgress(
     val isExtracting: Boolean = false,
     val progressFraction: Float = 0f,
     val extractedPages: Int = 0,
+    val statusNote: String? = null,
     val errorMessage: String? = null
 )
 
 object SakinaPrintedMushafEngine {
+    private val bgScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val _state = MutableStateFlow(PrintedMushafProgress())
     val state: StateFlow<PrintedMushafProgress> = _state.asStateFlow()
 
     private fun packFolder(ctx: Context, pack: PrintedMushafPack): File =
         File(File(ctx.filesDir, "mushaf_webp"), pack.id).apply { mkdirs() }
+
+    private fun partFile(ctx: Context, pack: PrintedMushafPack): File =
+        File(ctx.filesDir, "${pack.zipFileName}.part")
 
     private fun pageFile(ctx: Context, pack: PrintedMushafPack, pageNum: Int): File {
         val num = pageNum.coerceIn(1, 604)
@@ -3525,47 +3505,163 @@ object SakinaPrintedMushafEngine {
     fun deletePack(ctx: Context, pack: PrintedMushafPack) {
         try {
             packFolder(ctx, pack).listFiles()?.forEach { f: File -> f.delete() }
+            partFile(ctx, pack).delete()
         } catch (_: Exception) {}
+    }
+
+    private fun openResolvedConnection(
+        initialUrl: String,
+        method: String = "GET",
+        rangeStart: Long = 0L
+    ): HttpURLConnection {
+        var currentUrl = initialUrl
+        for (hop in 0 until 8) {
+            val conn = (URL(currentUrl).openConnection() as HttpURLConnection).apply {
+                requestMethod = method
+                instanceFollowRedirects = false
+                connectTimeout = 20_000
+                readTimeout = 45_000
+                setRequestProperty("User-Agent", "NurQunoot-Android/1.0")
+                setRequestProperty("Accept", "*/*")
+                if (method == "GET" && rangeStart > 0L) {
+                    setRequestProperty("Range", "bytes=$rangeStart-")
+                }
+            }
+            val code = conn.responseCode
+            if (code == 301 || code == 302 || code == 303 || code == 307 || code == 308) {
+                val loc = conn.getHeaderField("Location")
+                conn.disconnect()
+                if (loc.isNullOrBlank()) return conn
+                currentUrl = URL(URL(currentUrl), loc).toString()
+            } else {
+                return conn
+            }
+        }
+        throw java.io.IOException("Too many redirects")
+    }
+
+    suspend fun checkReleasesAvailability(): String = withContext(Dispatchers.IO) {
+        val parts = mutableListOf<String>()
+        for (pk in PrintedMushafPack.values()) {
+            try {
+                val conn = openResolvedConnection(pk.downloadUrl, method = "HEAD")
+                val code = conn.responseCode
+                val lenMb = conn.contentLengthLong / (1024.0 * 1024.0)
+                conn.disconnect()
+                if (code in 200..299) {
+                    val tag = if (pk.riwayah == QuranRiwayah.WARSH) "ورش" else "حفص"
+                    parts.add("$tag ✓ (${"%.1f".format(lenMb)} MB)")
+                } else {
+                    val tag = if (pk.riwayah == QuranRiwayah.WARSH) "ورش" else "حفص"
+                    parts.add("$tag ✕ ($code)")
+                }
+            } catch (_: Exception) {
+                val tag = if (pk.riwayah == QuranRiwayah.WARSH) "ورش" else "حفص"
+                parts.add("$tag (تعذّر الفحص)")
+            }
+        }
+        parts.joinToString(" · ")
+    }
+
+    fun startBackgroundDownload(ctx: Context, pack: PrintedMushafPack) {
+        val appCtx = ctx.applicationContext
+        bgScope.launch {
+            downloadAndExtractPack(appCtx, pack)
+        }
     }
 
     suspend fun downloadAndExtractPack(ctx: Context, pack: PrintedMushafPack): Boolean =
         withContext(Dispatchers.IO) {
             if (_state.value.isDownloading || _state.value.isExtracting) return@withContext false
-            _state.value = PrintedMushafProgress(activePack = pack, isDownloading = true, progressFraction = 0f)
-            val tmpZip = File(ctx.cacheDir, pack.zipFileName)
-            try {
-                val conn = (URL(pack.downloadUrl).openConnection() as HttpURLConnection).apply {
-                    instanceFollowRedirects = true
-                    connectTimeout = 15_000
-                    readTimeout = 30_000
-                }
-                if (conn.responseCode !in 200..299) {
-                    _state.value = PrintedMushafProgress(
-                        activePack = pack,
-                        errorMessage = "تعذّر الوصول للحزمة على Releases (${conn.responseCode})"
-                    )
-                    return@withContext false
-                }
-                val totalBytes = conn.contentLengthLong.coerceAtLeast(1L)
-                var readBytes = 0L
-                val buf = ByteArray(16 * 1024)
-                BufferedInputStream(conn.inputStream).use { input: BufferedInputStream ->
-                    FileOutputStream(tmpZip).use { out: FileOutputStream ->
-                        while (true) {
-                            val n = input.read(buf)
-                            if (n <= 0) break
-                            out.write(buf, 0, n)
-                            readBytes += n
-                            _state.value = _state.value.copy(
-                                progressFraction = (readBytes.toFloat() / totalBytes.toFloat()).coerceIn(0f, 1f)
+            val tmpPart = partFile(ctx, pack)
+            var downloadedOk = false
+            val maxRetries = 12
+
+            for (attempt in 1..maxRetries) {
+                val existingBytes = if (tmpPart.exists()) tmpPart.length() else 0L
+                _state.value = PrintedMushafProgress(
+                    activePack = pack,
+                    isDownloading = true,
+                    progressFraction = _state.value.progressFraction,
+                    statusNote = if (attempt == 1 && existingBytes == 0L) "جاري التحميل في الخلفية..."
+                    else if (existingBytes > 0L) "متابعة التحميل من حيث توقف (المحاولة $attempt/$maxRetries)..."
+                    else "إعادة المحاولة تلقائياً ($attempt/$maxRetries)..."
+                )
+                try {
+                    val conn = openResolvedConnection(pack.downloadUrl, method = "GET", rangeStart = existingBytes)
+                    val code = conn.responseCode
+                    if (code == 416) {
+                        conn.disconnect()
+                        downloadedOk = true
+                        break
+                    }
+                    if (code !in 200..299) {
+                        conn.disconnect()
+                        if (code == 404) {
+                            _state.value = PrintedMushafProgress(
+                                activePack = pack,
+                                errorMessage = "الحزمة غير موجودة في Releases (404)"
                             )
+                            return@withContext false
+                        }
+                        throw java.io.IOException("HTTP $code")
+                    }
+                    val appendMode = (code == 206 && existingBytes > 0L)
+                    val contentLen = conn.contentLengthLong
+                    val totalBytes = when {
+                        appendMode && contentLen > 0L -> existingBytes + contentLen
+                        contentLen > 0L -> contentLen
+                        else -> 28L * 1024L * 1024L
+                    }
+                    var readBytes = if (appendMode) existingBytes else 0L
+                    val buf = ByteArray(32 * 1024)
+                    BufferedInputStream(conn.inputStream).use { input: BufferedInputStream ->
+                        FileOutputStream(tmpPart, appendMode).use { out: FileOutputStream ->
+                            while (true) {
+                                val n = input.read(buf)
+                                if (n <= 0) break
+                                out.write(buf, 0, n)
+                                readBytes += n
+                                val frac = (readBytes.toFloat() / totalBytes.toFloat()).coerceIn(0f, 1f)
+                                _state.value = _state.value.copy(
+                                    progressFraction = frac,
+                                    statusNote = "تحميل في الخلفية: ${(frac * 100).toInt()}% (${"%.1f".format(readBytes / 1048576.0)} MB)"
+                                )
+                            }
                         }
                     }
+                    conn.disconnect()
+                    downloadedOk = true
+                    break
+                } catch (_: Exception) {
+                    if (attempt < maxRetries) {
+                        val waitMs = (attempt * 2000L).coerceAtMost(8000L)
+                        _state.value = _state.value.copy(
+                            statusNote = "انقطع الاتصال — استكمال تلقائي خلال ${waitMs / 1000} ث (المحاولة $attempt/$maxRetries)"
+                        )
+                        delay(waitMs)
+                    } else {
+                        _state.value = PrintedMushafProgress(
+                            activePack = pack,
+                            errorMessage = "توقف الاتصال مؤقتاً — الملف الجزئي محفوظ، اضغط تحميل للمتابعة من حيث توقف"
+                        )
+                        return@withContext false
+                    }
                 }
-                _state.value = PrintedMushafProgress(activePack = pack, isExtracting = true, extractedPages = 0)
+            }
+
+            if (!downloadedOk) return@withContext false
+
+            try {
+                _state.value = PrintedMushafProgress(
+                    activePack = pack,
+                    isExtracting = true,
+                    extractedPages = 0,
+                    statusNote = "جاري فك 604 صفحة عالية الدقة..."
+                )
                 val destDir = packFolder(ctx, pack)
                 var count = 0
-                ZipInputStream(BufferedInputStream(tmpZip.inputStream())).use { zis: ZipInputStream ->
+                ZipInputStream(BufferedInputStream(tmpPart.inputStream())).use { zis: ZipInputStream ->
                     var entry = zis.nextEntry
                     while (entry != null) {
                         if (!entry.isDirectory && entry.name.endsWith(".webp", ignoreCase = true)) {
@@ -3576,7 +3672,8 @@ object SakinaPrintedMushafEngine {
                             if (count % 8 == 0 || count >= 604) {
                                 _state.value = _state.value.copy(
                                     extractedPages = count,
-                                    progressFraction = (count / 604f).coerceIn(0f, 1f)
+                                    progressFraction = (count / 604f).coerceIn(0f, 1f),
+                                    statusNote = "جاري فك الصفحات: $count / 604"
                                 )
                             }
                         }
@@ -3584,14 +3681,14 @@ object SakinaPrintedMushafEngine {
                         entry = zis.nextEntry
                     }
                 }
-                tmpZip.delete()
-                _state.value = PrintedMushafProgress(activePack = null, extractedPages = count)
+                tmpPart.delete()
+                _state.value = PrintedMushafProgress(activePack = null, extractedPages = count, statusNote = "جاهز أوفلاين ✓")
                 count > 0
             } catch (_: Exception) {
-                tmpZip.delete()
+                tmpPart.delete()
                 _state.value = PrintedMushafProgress(
                     activePack = pack,
-                    errorMessage = "تعذّر التحميل — تأكد من اتصال الإنترنت ووجود الحزمة في Releases"
+                    errorMessage = "تعذّر فك الحزمة — اضغط تحميل لإعادة المحاولة"
                 )
                 false
             }

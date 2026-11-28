@@ -288,7 +288,7 @@ fun SakinaOrbitalHomeScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 46.dp)
+                    .padding(horizontal = 64.dp)
                     .clip(RoundedCornerShape(12.dp))
                     .clickable(onClick = onCityClick)
             ) {
@@ -523,7 +523,7 @@ fun SakinaOrbitalHomeScreen(
                                             platformStyle = PlatformTextStyle(includeFontPadding = false)
                                         )
                                     )
-                                    if (activeNode.isPassed || activeNode.isCompleted) {
+                                    if (activeNode.isPassed) {
                                         Image(
                                             painter = painterResource(id = R.drawable.ic_3d_check_gold),
                                             contentDescription = null,
@@ -649,8 +649,7 @@ fun SakinaOrbitalHomeScreen(
                                                 platformStyle = PlatformTextStyle(includeFontPadding = false)
                                             )
                                         )
-                                        val isPassedPrayer = node.isPassed || (idx < state.nextPrayerIndex)
-                                        if (isPassedPrayer || node.isCompleted) {
+                                        if (node.isPassed) {
                                             Image(
                                                 painter = painterResource(id = R.drawable.ic_3d_check_gold),
                                                 contentDescription = null,
@@ -836,7 +835,7 @@ private fun MinimalistOrbitalHeader(
         // زر الإعدادات الموحّد من معدن الذهب ثلاثي الأبعاد (v74)
         SakinaTactileGoldCoinButton(
             onClick = onMenuClick,
-            size = 40.dp,
+            size = 36.dp,
             drawableRes = R.drawable.ic_3d_settings_coin_gold,
             contentDescription = null
         )
@@ -871,7 +870,7 @@ private fun MinimalistOrbitalHeader(
         // زر تبديل اللغة الموحّد من معدن الذهب ثلاثي الأبعاد (v74)
         SakinaTactileGoldCoinButton(
             onClick = onLanguageClick,
-            size = 40.dp,
+            size = 36.dp,
             drawableRes = R.drawable.ic_3d_lang_coin_gold,
             contentDescription = null
         ) {
