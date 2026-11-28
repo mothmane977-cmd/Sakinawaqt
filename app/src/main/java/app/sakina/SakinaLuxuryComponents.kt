@@ -1,4 +1,5 @@
 package app.sakina
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
