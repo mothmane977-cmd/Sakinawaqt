@@ -2621,7 +2621,10 @@ private fun QuranMushafReaderContent(
                         "تفسير" to { showLongPressDialog = false; showPageTafsirDialog = true },
                         "علامة" to { showLongPressDialog = false; showBookmarks10Dialog = true },
                         "ملاحظة" to {
-                            SakinaMushafProPrefs.addNote(readerCtx, state.currentReaderPage, state.currentReaderSurah, currentPageText.take(140))
+                            val nSp = readerCtx.getSharedPreferences("nurqunoot_notes_v63", Context.MODE_PRIVATE)
+                            val oldN = nSp.getString("personal_tadabbur_note", "") ?: ""
+                            val appendedN = (if (oldN.isNotBlank()) "$oldN\n\n" else "") + "[${state.currentReaderSurah} · ص ${state.currentReaderPage}]: ${currentPageText.take(140)}"
+                            nSp.edit().putString("personal_tadabbur_note", appendedN).apply()
                             Toast.makeText(readerCtx, "حُفظت في ملاحظاتي ✓", Toast.LENGTH_SHORT).show()
                             showLongPressDialog = false
                         },
