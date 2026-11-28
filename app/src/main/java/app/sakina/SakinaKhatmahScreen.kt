@@ -116,16 +116,19 @@ fun SakinaKhatmahTabContent(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(36.dp)
-                        .clip(CircleShape)
-                        .background(velvetBg)
-                        .border(1.dp, goldBorder, CircleShape)
-                        .clickable { showPlanWizard = true },
-                    contentAlignment = Alignment.Center
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
-                    Text(text = "⚙", color = SakinaLuxuryColors.SoftGoldGlow, fontSize = 16.sp)
+                    SakinaEmeraldGoldMedallion(
+                        drawableRes = R.drawable.ic_3d_settings_gear,
+                        size = 36.dp,
+                        modifier = Modifier.clickable { showPlanWizard = true }
+                    )
+                    SakinaHelpBadge(
+                        title = "إعدادات خطة الختمة",
+                        explanation = "يمكنك هنا اختيار نوع الختمة (قراءة، حفظ، تدبّر)، وتحديد مدتها أو عدد صفحاتك اليومي، كما يمكنك إدارة 3 ختمات مستقلة بالتوازي."
+                    )
                 }
 
                 Row(
@@ -165,21 +168,16 @@ fun SakinaKhatmahTabContent(
                     }
                 }
 
-                Box(
+                SakinaEmeraldGoldMedallion(
+                    drawableRes = R.drawable.ic_3d_bell,
+                    size = 36.dp,
                     modifier = Modifier
-                        .size(36.dp)
-                        .clip(CircleShape)
-                        .background(velvetBg)
-                        .border(
-                            1.dp,
-                            if (slot.reminderEnabled) SakinaLuxuryColors.EmeraldGlow else goldBorder,
-                            CircleShape
+                        .then(
+                            if (slot.reminderEnabled) Modifier.border(1.3.dp, SakinaLuxuryColors.EmeraldGlow, CircleShape)
+                            else Modifier
                         )
-                        .clickable { showReminderDialog = true },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(text = "🔔", fontSize = 15.sp)
-                }
+                        .clickable { showReminderDialog = true }
+                )
             }
         }
 

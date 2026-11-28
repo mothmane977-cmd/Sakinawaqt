@@ -1,4 +1,6 @@
 package app.sakina
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.slideInVertically
@@ -1129,5 +1131,71 @@ fun SakinaStaggeredTimelineCard(
                 Text("$indexNumber", color = SakinaLuxuryColors.SoftGoldGlow, fontSize = 11.5.sp, fontWeight = FontWeight.Bold, fontFamily = SakinaNumeralFont)
             }
         }
+    }
+}
+
+
+/**
+ * علامة استفهام ذهبية أنيقة (?) بجانب الوظائف المتقدمة لعرض شرح واضح وموجز للمستخدم (v79).
+ */
+@Composable
+fun SakinaHelpBadge(
+    title: String,
+    explanation: String,
+    modifier: Modifier = Modifier
+) {
+    var open by remember { mutableStateOf(false) }
+    Box(
+        modifier = modifier
+            .size(19.dp)
+            .clip(CircleShape)
+            .background(Color(0xCC06241F))
+            .border(0.85.dp, SakinaLuxuryColors.ChampagneGold.copy(alpha = 0.78f), CircleShape)
+            .clickable { open = true },
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = "?",
+            color = SakinaLuxuryColors.SoftGoldGlow,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.ExtraBold,
+            fontFamily = SakinaNumeralFont
+        )
+    }
+    if (open) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { open = false },
+            containerColor = Color(0xFF06231D),
+            title = {
+                Text(
+                    text = "✦ $title",
+                    color = SakinaLuxuryColors.SoftGoldGlow,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold,
+                    fontFamily = SakinaHeadingFont
+                )
+            },
+            text = {
+                Text(
+                    text = explanation,
+                    color = SakinaOrbitalColors.WarmCream.copy(alpha = 0.92f),
+                    fontSize = 13.sp,
+                    lineHeight = 22.sp,
+                    fontFamily = SakinaBodyFont
+                )
+            },
+            confirmButton = {
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(Color(0xFF0E4B3B))
+                        .border(0.8.dp, SakinaLuxuryColors.SoftGoldGlow, RoundedCornerShape(10.dp))
+                        .clickable { open = false }
+                        .padding(horizontal = 14.dp, vertical = 6.dp)
+                ) {
+                    Text("فهمت", color = SakinaLuxuryColors.SoftGoldGlow, fontSize = 12.sp, fontWeight = FontWeight.Bold, fontFamily = SakinaBodyFont)
+                }
+            }
+        )
     }
 }

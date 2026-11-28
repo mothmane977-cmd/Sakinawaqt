@@ -124,11 +124,19 @@ object SakinaLuxuryNotifications {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
                 setChronometerCountDown(R.id.tv_remaining_time, true)
             }
-            setTextViewText(R.id.tv_five_prayers_strip, fivePrayersStrip)
             val spNotif = context.getSharedPreferences("prefs", Context.MODE_PRIVATE)
             val activeIdx = spNotif.getInt("live_active_prayer_idx", 0).coerceIn(0, 4)
             val todayK = SakinaAdvancedPrefs.dateKeyOffset(0)
             val prayedNow = SakinaAdvancedPrefs.isPrayerLogged(context, todayK, activeIdx)
+            val contextualReminder = when {
+                remainingMillis in 1L..(15L * 60_000L) ->
+                    "تهيّأ لـ $prayerName وتوضّأ · «مَنْ تَوَضَّأَ فَأَحْسَنَ الْوُضُوءَ خَرَجَتْ خَطَايَاهُ» (مسلم)"
+                prayedNow ->
+                    "ذكر بعد الصلاة: «أَسْتَغْفِرُ اللَّهَ (3)، اللَّهُمَّ أَنْتَ السَّلَامُ وَمِنْكَ السَّلَامُ»"
+                else ->
+                    "«أَحَبُّ الْأَعْمَالِ إِلَى اللَّهِ الصَّلَاةُ عَلَى وَقْتِهَا» (متفق عليه)"
+            }
+            setTextViewText(R.id.tv_five_prayers_strip, "$fivePrayersStrip\n$contextualReminder")
             setTextViewText(R.id.btn_live_prayed, if (prayedNow) "✓ تمّت الصلاة" else "○ صليت")
             setTextViewText(R.id.btn_live_alert_mode, alertModeLabel)
             setTextViewText(R.id.btn_live_tasbih, "🤲 الأذكار")
