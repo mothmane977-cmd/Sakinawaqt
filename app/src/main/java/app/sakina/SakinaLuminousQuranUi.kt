@@ -1,4 +1,15 @@
 package app.sakina
+import kotlin.math.sin
+import kotlin.math.cos
+import kotlin.math.PI
+import android.widget.Toast
+import android.content.Intent
+import android.content.ClipboardManager
+import android.content.ClipData
+import androidx.compose.foundation.layout.absoluteOffset
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.Spring
 
 import android.content.Context
 
@@ -1921,6 +1932,8 @@ private fun QuranMushafReaderContent(
     var showMeaningsDialog by remember { mutableStateOf(false) }
     var showPageTafsirDialog by remember { mutableStateOf(false) }
     var showWebpPacksDialog by remember { mutableStateOf(false) }
+    var showUsulDrawer by remember { mutableStateOf(false) }
+    var radialMenuOpen by remember { mutableStateOf(false) }
     val packProgress by SakinaPrintedMushafEngine.state.collectAsState()
     val activeWebpPack = remember(state.riwayah) { PrintedMushafPack.forRiwayah(state.riwayah) }
     val isWebpPackReady = remember(state.riwayah, packProgress.extractedPages) {
@@ -2110,11 +2123,13 @@ private fun QuranMushafReaderContent(
                             onLongClick = { showLongPressDialog = true }
                         )
                         .padding(
-                            start = 15.dp,
-                            end = 15.dp,
-                            top = 18.dp,
-                            bottom = 36.dp
-                        )
+                            start = if (isWebpPackReady) 4.dp else 14.dp,
+                            end = if (isWebpPackReady) 4.dp else 14.dp,
+                            top = if (isWebpPackReady) 6.dp else 14.dp,
+                            bottom = if (isWebpPackReady) 20.dp else 28.dp
+                        ),
+                    verticalArrangement = if (isWebpPackReady) Arrangement.Center else Arrangement.Top,
+                    horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     val combinedAyahs = buildAnnotatedString {
                         ayahsForThisPage.forEach { ayah ->
@@ -2230,35 +2245,25 @@ private fun QuranMushafReaderContent(
             }
         }
 
-        // 2. الترويسة العلوية الفاخرة (تظهر وتختفي بسلاسة عند لمس الصفحة مع 3 ميداليات ذهبية ثلاثية الأبعاد)
+        // 2. الجزيرة العائمة الديناميكية في الأعلى (#1) + شريط التنقل الرقيق (26dp) مدمجاً أسفلها (v78)
         AnimatedVisibility(
             visible = localBarsVisible,
             enter = fadeIn(tween(220)) + slideInVertically(tween(240)) { -it / 2 },
             exit = fadeOut(tween(180)) + slideOutVertically(tween(200)) { -it / 2 },
             modifier = Modifier
                 .align(Alignment.TopCenter)
-                .fillMaxWidth()
-                .padding(horizontal = 8.dp, vertical = 8.dp)
+                .fillMaxWidth(0.95f)
+                .padding(top = 6.dp)
         ) {
-            var expandedReaderMenu by remember { mutableIntStateOf(0) } // 0=مغلق، 1=أدوات القراءة، 2=إعدادات العرض
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(20.dp))
-                    .background(
-                        Brush.verticalGradient(
-                            colors = listOf(Color(0xF206181B), Color(0xEC092324))
-                        )
-                    )
-                    .border(
-                        width = 0.95.dp,
-                        brush = SakinaLuxuryPalette.MetallicGoldTextBrush,
-                        shape = RoundedCornerShape(20.dp)
-                    )
+                    .clip(RoundedCornerShape(22.dp))
+                    .background(Brush.verticalGradient(listOf(Color(0xF2051C19), Color(0xEC082824))))
+                    .border(0.95.dp, SakinaLuxuryPalette.MetallicGoldTextBrush, RoundedCornerShape(22.dp))
                     .padding(horizontal = 8.dp, vertical = 5.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                // شريط علوي رقيق جداً (صف واحد فقط) يحفظ أكبر مساحة لصفحة القرآن الكريم (v76)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -2266,7 +2271,7 @@ private fun QuranMushafReaderContent(
                 ) {
                     SakinaTactileGoldCoinButton(
                         onClick = onCloseReader,
-                        size = 34.dp,
+                        size = 32.dp,
                         drawableRes = R.drawable.ic_quran_back_gold_3d,
                         contentDescription = strings.backDesc
                     )
@@ -2281,7 +2286,7 @@ private fun QuranMushafReaderContent(
                             style = TextStyle(
                                 brush = SakinaLuxuryPalette.MetallicGoldTextBrush,
                                 shadow = SakinaLuxuryPalette.GoldEngravedShadow,
-                                fontSize = 15.5.sp,
+                                fontSize = 15.sp,
                                 fontWeight = FontWeight.Bold,
                                 fontFamily = headingFontFamily,
                                 platformStyle = PlatformTextStyle(includeFontPadding = false)
@@ -2294,7 +2299,7 @@ private fun QuranMushafReaderContent(
                             style = TextStyle(
                                 brush = SakinaLuxuryPalette.MetallicGoldTextBrush,
                                 shadow = SakinaLuxuryPalette.GoldEngravedShadow,
-                                fontSize = 14.5.sp,
+                                fontSize = 14.sp,
                                 fontWeight = FontWeight.Bold,
                                 fontFamily = SakinaNumeralFont,
                                 fontFeatureSettings = "tnum",
@@ -2309,20 +2314,14 @@ private fun QuranMushafReaderContent(
                         horizontalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
                         ReaderTopChip(
-                            label = if (expandedReaderMenu == 1) "أدوات ▴" else "أدوات ▾",
-                            isActive = expandedReaderMenu == 1,
+                            label = if (state.riwayah == QuranRiwayah.HAFS) strings.hafsShort else strings.warshShort,
+                            isActive = true,
                             bodyFontFamily = bodyFontFamily,
-                            onClick = { expandedReaderMenu = if (expandedReaderMenu == 1) 0 else 1 }
-                        )
-                        ReaderTopChip(
-                            label = if (expandedReaderMenu == 2) "عرض ▴" else "⚙",
-                            isActive = expandedReaderMenu == 2,
-                            bodyFontFamily = bodyFontFamily,
-                            onClick = { expandedReaderMenu = if (expandedReaderMenu == 2) 0 else 2 }
+                            onClick = onRiwayahToggle
                         )
                         Box(
                             modifier = Modifier
-                                .size(32.dp)
+                                .size(30.dp)
                                 .clip(CircleShape)
                                 .then(
                                     if (isCurrentPageBookmarked) Modifier.border(1.5.dp, SakinaLuxuryColors.EmeraldGlow, CircleShape)
@@ -2341,207 +2340,105 @@ private fun QuranMushafReaderContent(
                     }
                 }
 
-                // قائمة منبثقة 1: أدوات القراءة والتدبر (تتوسع بسلاسة عند الضغط)
-                AnimatedVisibility(visible = expandedReaderMenu == 1) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        ReaderTopChip("تفسير", false, bodyFontFamily) { expandedReaderMenu = 0; showPageTafsirDialog = true }
-                        ReaderTopChip("معاني", false, bodyFontFamily) { expandedReaderMenu = 0; showMeaningsDialog = true }
-                        ReaderTopChip(if (hideAyahsForTest) "👁 إظهار" else "👁 تسميع", hideAyahsForTest, bodyFontFamily) {
-                            hideAyahsForTest = !hideAyahsForTest
-                        }
-                        ReaderTopChip("انتقال ص", false, bodyFontFamily) { expandedReaderMenu = 0; showJumpPageDialog = true }
-                    }
-                }
-
-                // قائمة منبثقة 2: الرواية والتجويد والوضع الليلي وإعدادات الورق والحزم
-                AnimatedVisibility(visible = expandedReaderMenu == 2) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        ReaderTopChip(
-                            label = if (state.riwayah == QuranRiwayah.HAFS) strings.hafsShort else strings.warshShort,
-                            isActive = true,
-                            bodyFontFamily = bodyFontFamily,
-                            onClick = onRiwayahToggle
-                        )
-                        ReaderTopChip(
-                            label = if (state.riwayah == QuranRiwayah.HAFS) {
-                                if (state.isTajweedEnabled) "${strings.tajweedLabel} ✓" else strings.tajweedLabel
-                            } else strings.warshUsulLabel,
-                            isActive = state.riwayah == QuranRiwayah.WARSH || state.isTajweedEnabled,
-                            bodyFontFamily = bodyFontFamily,
-                            onClick = {
-                                if (state.riwayah == QuranRiwayah.HAFS) onToggleTajweed()
-                                else activeRuleExplanation = WarshUsulRule.BADAL.arabicTitle to WarshUsulRule.BADAL.explanation
-                            }
-                        )
-                        ReaderTopChip(if (isParchment) "ليلي" else "نهاري", !isParchment, bodyFontFamily, onClick = onToggleReaderTheme)
-                        ReaderTopChip("الورق", false, bodyFontFamily) { expandedReaderMenu = 0; showDisplayDialog = true }
-                        ReaderTopChip("1080px", isWebpPackReady, bodyFontFamily) { expandedReaderMenu = 0; showWebpPacksDialog = true }
-                    }
-                }
-            }
-        }
-
-        // 3. شريط تقليب الصفحات والتجويد العائم (يموضع بأناقة أعلى المشغّل الصوتي الماسي دون أي تداخل)
-        Column(
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .fillMaxWidth()
-                .padding(start = 10.dp, end = 10.dp, top = 112.dp)
-        ) {
-            AnimatedVisibility(visible = activeRuleExplanation != null) {
-                activeRuleExplanation?.let { (title, desc) ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(bottom = 6.dp)
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(SakinaOrbitalColors.DeepEmerald)
-                            .border(0.9.dp, SakinaLuxuryColors.ChampagneGold.copy(alpha = 0.6f), RoundedCornerShape(14.dp))
-                            .padding(horizontal = 12.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = title,
-                                color = SakinaOrbitalColors.SoftGoldGlow,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold,
-                                fontFamily = headingFontFamily
-                            )
-                            Text(
-                                text = desc,
-                                color = SakinaOrbitalColors.WarmCream,
-                                fontSize = 11.sp,
-                                fontFamily = bodyFontFamily
-                            )
-                        }
-                        Icon(
-                            imageVector = Icons.Rounded.Close,
-                            contentDescription = null,
-                            tint = SakinaOrbitalColors.SoftGoldGlow,
-                            modifier = Modifier
-                                .size(16.dp)
-                                .clickable { activeRuleExplanation = null }
-                        )
-                    }
-                }
-            }
-
-            AnimatedVisibility(
-                visible = localBarsVisible,
-                enter = fadeIn(tween(220)) + slideInVertically(tween(240)) { it / 2 },
-                exit = fadeOut(tween(180)) + slideOutVertically(tween(200)) { it / 2 }
-            ) {
-                Column(
+                // صف التنقل الرقيق جداً (السابقة · رقم الصفحة · التالية) مدمج أسفل الشريط العلوي
+                Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(18.dp))
-                        .background(Color(0xEE071B1E))
-                        .border(0.9.dp, SakinaLuxuryColors.ChampagneGold.copy(alpha = 0.55f), RoundedCornerShape(18.dp))
+                        .padding(top = 3.dp, start = 4.dp, end = 4.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    if (state.riwayah == QuranRiwayah.HAFS && state.isTajweedEnabled) {
-                        HafsTajweedLegendStrip(
-                            isParchment = false,
-                            bodyFontFamily = bodyFontFamily,
-                            onRuleClick = { rule ->
-                                activeRuleExplanation = rule.arabicTitle to rule.explanation
-                            }
+                    Row(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = "«5",
+                            color = if (state.currentReaderPage > 5) SakinaLuxuryColors.EmeraldGlow else Color.Gray,
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            fontFamily = SakinaNumeralFont,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(6.dp))
+                                .clickable(enabled = state.currentReaderPage > 1) {
+                                    scope.launch { pagerState.animateScrollToPage((state.currentReaderPage - 6).coerceAtLeast(0)) }
+                                }
+                                .padding(horizontal = 4.dp, vertical = 2.dp)
                         )
-                    } else if (state.riwayah == QuranRiwayah.WARSH) {
-                        WarshUsulInteractiveStrip(
-                            isParchment = false,
-                            bodyFontFamily = bodyFontFamily,
-                            onUsulClick = { rule ->
-                                activeRuleExplanation = rule.arabicTitle to rule.explanation
-                            }
+                        Text(
+                            text = "< ${strings.prevPageLabel}",
+                            color = if (state.currentReaderPage > 1) SakinaLuxuryColors.SoftGoldGlow else Color.Gray,
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            fontFamily = bodyFontFamily,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(6.dp))
+                                .clickable(enabled = state.currentReaderPage > 1) {
+                                    scope.launch { pagerState.animateScrollToPage((state.currentReaderPage - 2).coerceAtLeast(0)) }
+                                }
+                                .padding(horizontal = 5.dp, vertical = 2.dp)
                         )
                     }
 
-                    Row(
+                    Text(
+                        text = "${strings.pageCounterFormat.format(state.currentReaderPage, state.totalPages)} ▾",
+                        color = SakinaLuxuryColors.SoftGoldGlow,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        fontFamily = SakinaNumeralFont,
+                        style = TextStyle(fontFeatureSettings = "tnum"),
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 10.dp, vertical = 6.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                text = "«5",
-                                color = if (state.currentReaderPage > 5) SakinaLuxuryColors.EmeraldGlow else Color.Gray,
-                                fontSize = 11.5.sp,
-                                fontWeight = FontWeight.Bold,
-                                fontFamily = SakinaNumeralFont,
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(6.dp))
-                                    .clickable(enabled = state.currentReaderPage > 1) {
-                                        scope.launch { pagerState.animateScrollToPage((state.currentReaderPage - 6).coerceAtLeast(0)) }
-                                    }
-                                    .padding(horizontal = 5.dp, vertical = 4.dp)
-                            )
-                            Text(
-                                text = "< ${strings.prevPageLabel}",
-                                color = if (state.currentReaderPage > 1) SakinaLuxuryColors.SoftGoldGlow else Color.Gray,
-                                fontSize = 11.5.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                fontFamily = bodyFontFamily,
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(6.dp))
-                                    .clickable(enabled = state.currentReaderPage > 1) {
-                                        scope.launch { pagerState.animateScrollToPage((state.currentReaderPage - 2).coerceAtLeast(0)) }
-                                    }
-                                    .padding(horizontal = 6.dp, vertical = 4.dp)
-                            )
-                        }
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(Color(0xFF0A2E26))
+                            .clickable { showJumpPageDialog = true }
+                            .padding(horizontal = 8.dp, vertical = 2.dp)
+                    )
 
+                    Row(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            text = "${strings.pageCounterFormat.format(state.currentReaderPage, state.totalPages)} ▾",
-                            color = SakinaLuxuryColors.SoftGoldGlow,
-                            fontSize = 12.sp,
+                            text = "${strings.nextPageLabel} >",
+                            color = if (state.currentReaderPage < state.totalPages) SakinaLuxuryColors.SoftGoldGlow else Color.Gray,
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            fontFamily = bodyFontFamily,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(6.dp))
+                                .clickable(enabled = state.currentReaderPage < state.totalPages) {
+                                    scope.launch { pagerState.animateScrollToPage((state.currentReaderPage).coerceAtMost(state.totalPages - 1)) }
+                                }
+                                .padding(horizontal = 5.dp, vertical = 2.dp)
+                        )
+                        Text(
+                            text = "5»",
+                            color = if (state.currentReaderPage <= state.totalPages - 5) SakinaLuxuryColors.EmeraldGlow else Color.Gray,
+                            fontSize = 10.5.sp,
                             fontWeight = FontWeight.Bold,
                             fontFamily = SakinaNumeralFont,
-                            style = TextStyle(fontFeatureSettings = "tnum"),
                             modifier = Modifier
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(Color(0xFF0A2E26))
-                                .clickable { showJumpPageDialog = true }
-                                .padding(horizontal = 8.dp, vertical = 3.dp)
+                                .clip(RoundedCornerShape(6.dp))
+                                .clickable(enabled = state.currentReaderPage < state.totalPages) {
+                                    scope.launch { pagerState.animateScrollToPage((state.currentReaderPage + 4).coerceAtMost(state.totalPages - 1)) }
+                                }
+                                .padding(horizontal = 4.dp, vertical = 2.dp)
                         )
+                    }
+                }
 
-                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                text = "${strings.nextPageLabel} >",
-                                color = if (state.currentReaderPage < state.totalPages) SakinaLuxuryColors.SoftGoldGlow else Color.Gray,
-                                fontSize = 11.5.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                fontFamily = bodyFontFamily,
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(6.dp))
-                                    .clickable(enabled = state.currentReaderPage < state.totalPages) {
-                                        scope.launch { pagerState.animateScrollToPage((state.currentReaderPage).coerceAtMost(state.totalPages - 1)) }
-                                    }
-                                    .padding(horizontal = 6.dp, vertical = 4.dp)
+                // شريط أصول ورش / التجويد مخفي افتراضياً ولا يظهر إلا عند النقر على زره
+                AnimatedVisibility(visible = showUsulDrawer) {
+                    Column(modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) {
+                        if (state.riwayah == QuranRiwayah.HAFS) {
+                            HafsTajweedLegendStrip(
+                                isParchment = false,
+                                bodyFontFamily = bodyFontFamily,
+                                onRuleClick = { rule ->
+                                    activeRuleExplanation = rule.arabicTitle to rule.explanation
+                                }
                             )
-                            Text(
-                                text = "5»",
-                                color = if (state.currentReaderPage < state.totalPages) SakinaLuxuryColors.EmeraldGlow else Color.Gray,
-                                fontSize = 11.5.sp,
-                                fontWeight = FontWeight.Bold,
-                                fontFamily = SakinaNumeralFont,
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(6.dp))
-                                    .clickable(enabled = state.currentReaderPage < state.totalPages) {
-                                        scope.launch { pagerState.animateScrollToPage((state.currentReaderPage + 4).coerceAtMost(state.totalPages - 1)) }
-                                    }
-                                    .padding(horizontal = 5.dp, vertical = 4.dp)
+                        } else {
+                            WarshUsulInteractiveStrip(
+                                isParchment = false,
+                                bodyFontFamily = bodyFontFamily,
+                                onUsulClick = { rule ->
+                                    activeRuleExplanation = rule.arabicTitle to rule.explanation
+                                }
                             )
                         }
                     }
@@ -2549,30 +2446,270 @@ private fun QuranMushafReaderContent(
             }
         }
 
-        // كبسولة جلسة التحفيظ العائمة («اسمع وكرّر» + السكتة بقدر الآية + الاختبار)
-        if (activeHifzSession != null && activeHifzSession.isActive) {
-            HifzFloatingSessionCapsule(
-                session = activeHifzSession,
-                isHiddenForTest = hideAyahsForTest,
-                bodyFontFamily = bodyFontFamily,
-                onToggleHide = { hideAyahsForTest = !hideAyahsForTest },
-                onEndSession = onEndHifzSession,
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(bottom = if (localBarsVisible) 210.dp else 34.dp)
-            )
+        AnimatedVisibility(
+            visible = activeRuleExplanation != null,
+            enter = fadeIn() + slideInVertically { -it / 2 },
+            exit = fadeOut() + slideOutVertically { -it / 2 },
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .fillMaxWidth(0.92f)
+                .padding(top = 122.dp)
+        ) {
+            activeRuleExplanation?.let { (title, desc) ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(Color(0xF2061E1B))
+                        .border(0.9.dp, SakinaLuxuryColors.SoftGoldGlow.copy(alpha = 0.72f), RoundedCornerShape(16.dp))
+                        .padding(horizontal = 12.dp, vertical = 9.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(title, color = SakinaLuxuryColors.SoftGoldGlow, fontSize = 12.sp, fontWeight = FontWeight.Bold, fontFamily = headingFontFamily)
+                        Text(desc, color = SakinaOrbitalColors.WarmCream.copy(alpha = 0.90f), fontSize = 11.sp, lineHeight = 16.sp, fontFamily = bodyFontFamily)
+                    }
+                    Icon(
+                        imageVector = Icons.Rounded.Close,
+                        contentDescription = null,
+                        tint = SakinaOrbitalColors.SoftGoldGlow,
+                        modifier = Modifier.size(16.dp).clickable { activeRuleExplanation = null }
+                    )
+                }
+            }
         }
 
-        // جولة التركيز البؤري الإرشادية عند أول فتح للمصحف
-        if (showSpotlight) {
-            MushafSpotlightOverlay(
-                headingFontFamily = headingFontFamily,
-                bodyFontFamily = bodyFontFamily,
-                onFinish = {
-                    SakinaMushafProPrefs.markSpotlightSeen(readerCtx, true)
-                    showSpotlight = false
-                }
+        // 3. القرص الشعاعي الزهري (#2) في الزاوية السفلية (بمتناول الإبهام — 5 ميداليات خضراء-ذهبية)
+        AnimatedVisibility(
+            visible = localBarsVisible,
+            enter = fadeIn(tween(200)),
+            exit = fadeOut(tween(180)),
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(end = 14.dp, bottom = 18.dp)
+        ) {
+            val bloom by animateFloatAsState(
+                targetValue = if (radialMenuOpen) 1f else 0f,
+                animationSpec = spring(stiffness = Spring.StiffnessMediumLow, dampingRatio = 0.72f),
+                label = "radialBloom"
             )
+            Box(
+                modifier = Modifier.size(156.dp),
+                contentAlignment = Alignment.BottomEnd
+            ) {
+                if (bloom > 0.02f) {
+                    val radialActions = listOf(
+                        Triple("تفسير", R.drawable.ic_3d_quran_stand) { radialMenuOpen = false; showPageTafsirDialog = true },
+                        Triple("معاني", R.drawable.ic_3d_lantern) { radialMenuOpen = false; showMeaningsDialog = true },
+                        Triple(if (state.riwayah == QuranRiwayah.WARSH) "أصول" else "تجويد", R.drawable.ic_3d_star_geo) {
+                            radialMenuOpen = false
+                            showUsulDrawer = !showUsulDrawer
+                        },
+                        Triple("ورق", R.drawable.ic_3d_sunrise) { radialMenuOpen = false; showDisplayDialog = true },
+                        Triple(if (hideAyahsForTest) "إظهار" else "تسميع", R.drawable.ic_3d_mosque) {
+                            radialMenuOpen = false
+                            hideAyahsForTest = !hideAyahsForTest
+                        }
+                    )
+                    val radiusDp = 96f * bloom
+                    for (idx in radialActions.indices) {
+                        val (lbl, iconRes, action) = radialActions[idx]
+                        val angleDeg = 180.0 + (idx * 22.5)
+                        val rad = angleDeg * PI / 180.0
+                        val dx = (radiusDp * cos(rad)).dp
+                        val dy = (radiusDp * sin(rad)).dp
+                        Column(
+                            modifier = Modifier
+                                .absoluteOffset(x = dx, y = dy)
+                                .alpha(bloom)
+                                .clickable(onClick = action),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            SakinaEmeraldGoldMedallion(drawableRes = iconRes, size = 36.dp)
+                            Text(
+                                text = lbl,
+                                color = SakinaLuxuryColors.SoftGoldGlow,
+                                fontSize = 9.sp,
+                                fontWeight = FontWeight.Bold,
+                                fontFamily = bodyFontFamily,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .background(Color(0xDD041815))
+                                    .padding(horizontal = 4.dp, vertical = 1.dp)
+                            )
+                        }
+                    }
+                }
+
+                SakinaTactileGoldCoinButton(
+                    onClick = { radialMenuOpen = !radialMenuOpen },
+                    size = 46.dp,
+                    drawableRes = R.drawable.ic_3d_lang_coin_gold,
+                    contentDescription = "أدوات القراءة"
+                ) {
+                    Text(
+                        text = if (radialMenuOpen) "✕" else "✦",
+                        color = Color(0xFF2B1906),
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                }
+            }
+        }
+
+        // 4. الفقاعة العائمة الصغيرة عند الضغط المطوّل على الآية (بدلاً من النافذة الثقيلة)
+        AnimatedVisibility(
+            visible = showLongPressDialog,
+            enter = fadeIn(tween(180)) + slideInVertically(tween(200)) { -it / 3 },
+            exit = fadeOut(tween(150)),
+            modifier = Modifier
+                .align(Alignment.Center)
+                .fillMaxWidth(0.92f)
+        ) {
+            val currentPageText = remember(state.currentReaderPage) {
+                pageAyahsProvider(state.currentReaderPage).joinToString(" ") { "${it.styledText.text} ﴿${it.ayahNumber}﴾" }
+            }
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(22.dp))
+                    .background(Brush.verticalGradient(listOf(Color(0xF507241F), Color(0xF5041714))))
+                    .border(1.1.dp, SakinaLuxuryColors.SoftGoldGlow.copy(alpha = 0.80f), RoundedCornerShape(22.dp))
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "✦ ${state.currentReaderSurah} · صفحة ${state.currentReaderPage}",
+                        color = SakinaLuxuryColors.SoftGoldGlow,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        fontFamily = headingFontFamily,
+                        maxLines = 1
+                    )
+                    Icon(
+                        imageVector = Icons.Rounded.Close,
+                        contentDescription = "إغلاق",
+                        tint = SakinaLuxuryColors.ChampagneGold,
+                        modifier = Modifier.size(18.dp).clickable { showLongPressDialog = false }
+                    )
+                }
+                Text(
+                    text = currentPageText.take(120) + if (currentPageText.length > 120) "..." else "",
+                    color = SakinaOrbitalColors.WarmCream.copy(alpha = 0.88f),
+                    fontSize = 12.sp,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    fontFamily = quranFontFamily
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    val bubbleActions = listOf(
+                        "نسخ" to {
+                            val cm = readerCtx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                            cm.setPrimaryClip(ClipData.newPlainText("Quran", currentPageText))
+                            Toast.makeText(readerCtx, "تم نسخ النص ✓", Toast.LENGTH_SHORT).show()
+                            showLongPressDialog = false
+                        },
+                        "تفسير" to { showLongPressDialog = false; showPageTafsirDialog = true },
+                        "علامة" to { showLongPressDialog = false; showBookmarks10Dialog = true },
+                        "ملاحظة" to {
+                            SakinaMushafProPrefs.addNote(readerCtx, state.currentReaderPage, state.currentReaderSurah, currentPageText.take(140))
+                            Toast.makeText(readerCtx, "حُفظت في ملاحظاتي ✓", Toast.LENGTH_SHORT).show()
+                            showLongPressDialog = false
+                        },
+                        "مشاركة" to {
+                            val intent = Intent(Intent.ACTION_SEND).apply {
+                                type = "text/plain"
+                                putExtra(Intent.EXTRA_TEXT, "$currentPageText\n— ${state.currentReaderSurah} (ص ${state.currentReaderPage}) · تطبيق نور قنوت")
+                            }
+                            readerCtx.startActivity(Intent.createChooser(intent, "مشاركة الآية"))
+                            showLongPressDialog = false
+                        }
+                    )
+                    for (i in bubbleActions.indices) {
+                        val (lbl, act) = bubbleActions[i]
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(Color(0xFF0E4B3B))
+                                .border(0.75.dp, SakinaLuxuryColors.SoftGoldGlow.copy(alpha = 0.65f), RoundedCornerShape(12.dp))
+                                .clickable(onClick = act)
+                                .padding(horizontal = 9.dp, vertical = 6.dp)
+                        ) {
+                            Text(lbl, color = SakinaLuxuryColors.SoftGoldGlow, fontSize = 10.5.sp, fontWeight = FontWeight.Bold, fontFamily = bodyFontFamily)
+                        }
+                    }
+                }
+            }
+        }
+
+        // 5. الدرج الزجاجي السفلي المتدرج (#4) للتفسير (يبقي الآيات مرئية في الأعلى)
+        AnimatedVisibility(
+            visible = showPageTafsirDialog,
+            enter = fadeIn(tween(200)) + slideInVertically(tween(260)) { it },
+            exit = fadeOut(tween(180)) + slideOutVertically(tween(220)) { it },
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .fillMaxHeight(0.50f)
+        ) {
+            val activeSurahNum = remember(state.currentReaderPage, state.surahs) {
+                state.surahs.lastOrNull { it.startPage <= state.currentReaderPage }?.number ?: 1
+            }
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clip(RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp))
+                    .background(Brush.verticalGradient(listOf(Color(0xF5072520), Color(0xFA041412))))
+                    .border(1.1.dp, SakinaLuxuryColors.ChampagneGold.copy(alpha = 0.72f), RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp))
+                    .padding(horizontal = 12.dp, vertical = 8.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Spacer(modifier = Modifier.width(24.dp))
+                    Box(
+                        modifier = Modifier
+                            .width(42.dp)
+                            .height(4.dp)
+                            .clip(CircleShape)
+                            .background(SakinaLuxuryColors.SoftGoldGlow.copy(alpha = 0.75f))
+                    )
+                    Icon(
+                        imageVector = Icons.Rounded.Close,
+                        contentDescription = "إغلاق",
+                        tint = SakinaLuxuryColors.SoftGoldGlow,
+                        modifier = Modifier.size(20.dp).clickable { showPageTafsirDialog = false }
+                    )
+                }
+                Spacer(modifier = Modifier.height(6.dp))
+                Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
+                    SakinaPageTafsirContent(
+                        surahNumber = activeSurahNum,
+                        surahName = state.currentReaderSurah,
+                        pageNumber = state.currentReaderPage,
+                        pageAyahs = pageAyahsProvider(state.currentReaderPage),
+                        headingFontFamily = headingFontFamily,
+                        bodyFontFamily = bodyFontFamily,
+                        onPrevPage = {
+                            if (state.currentReaderPage > 1) scope.launch { pagerState.animateScrollToPage(state.currentReaderPage - 2) }
+                        },
+                        onNextPage = {
+                            if (state.currentReaderPage < state.totalPages) scope.launch { pagerState.animateScrollToPage(state.currentReaderPage) }
+                        }
+                    )
+                }
+            }
         }
     }
 
@@ -2722,40 +2859,6 @@ private fun QuranMushafReaderContent(
         )
     }
 
-    if (showPageTafsirDialog) {
-        val activeSurahNum = remember(state.currentReaderPage, state.surahs) {
-            state.surahs.lastOrNull { it.startPage <= state.currentReaderPage }?.number ?: 1
-        }
-        androidx.compose.material3.AlertDialog(
-            onDismissRequest = { showPageTafsirDialog = false },
-            containerColor = Color(0xFF061B18),
-            title = null,
-            text = {
-                Box(modifier = Modifier.fillMaxWidth().height(460.dp)) {
-                    SakinaPageTafsirContent(
-                        surahNumber = activeSurahNum,
-                        surahName = state.currentReaderSurah,
-                        pageNumber = state.currentReaderPage,
-                        pageAyahs = pageAyahsProvider(state.currentReaderPage),
-                        headingFontFamily = headingFontFamily,
-                        bodyFontFamily = bodyFontFamily,
-                        onPrevPage = {
-                            if (state.currentReaderPage > 1) scope.launch { pagerState.animateScrollToPage(state.currentReaderPage - 2) }
-                        },
-                        onNextPage = {
-                            if (state.currentReaderPage < state.totalPages) scope.launch { pagerState.animateScrollToPage(state.currentReaderPage) }
-                        }
-                    )
-                }
-            },
-            confirmButton = {
-                androidx.compose.material3.TextButton(onClick = { showPageTafsirDialog = false }) {
-                    Text("إغلاق", color = SakinaLuxuryColors.SoftGoldGlow, fontWeight = FontWeight.Bold)
-                }
-            }
-        )
-    }
-
     if (showMeaningsDialog) {
         MushafPageMeaningsDialog(
             surahName = state.currentReaderSurah,
@@ -2765,20 +2868,6 @@ private fun QuranMushafReaderContent(
         )
     }
 
-    if (showLongPressDialog) {
-        val currentPageText = remember(state.currentReaderPage) {
-            pageAyahsProvider(state.currentReaderPage).joinToString(" ") { "${it.styledText.text} ﴿${it.ayahNumber}﴾" }
-        }
-        MushafVerseLongPressDialog(
-            surahName = state.currentReaderSurah,
-            page = state.currentReaderPage,
-            verseText = currentPageText,
-            headingFontFamily = headingFontFamily,
-            bodyFontFamily = bodyFontFamily,
-            onSaveToBookmarks = { showBookmarks10Dialog = true },
-            onDismiss = { showLongPressDialog = false }
-        )
-    }
 }
 
 @Composable
@@ -3059,9 +3148,10 @@ private fun KineticWaveMiniPlayer(
 
                 Spacer(modifier = Modifier.width(10.dp))
 
-                Column(
+                Row(
                     modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.Center
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Text(
                         text = player.selectedSurahName,
@@ -3069,27 +3159,30 @@ private fun KineticWaveMiniPlayer(
                             brush = SakinaLuxuryPalette.MetallicGoldTextBrush,
                             shadow = SakinaLuxuryPalette.GoldEngravedShadow,
                             fontSize = 13.5.sp,
-                            lineHeight = 19.sp,
                             fontWeight = FontWeight.Bold,
-                            fontFamily = bodyFontFamily
+                            fontFamily = bodyFontFamily,
+                            platformStyle = PlatformTextStyle(includeFontPadding = false)
                         ),
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        softWrap = false
                     )
-                    val subtitle = when (player.audioStatus) {
-                        SurahAudioStatus.DOWNLOADED -> "${player.reciterName} · ${strings.offlineReadyLabel}"
-                        SurahAudioStatus.DOWNLOADING -> "${player.reciterName} · ${(player.downloadProgress * 100).roundToInt()}%"
-                        SurahAudioStatus.NOT_DOWNLOADED -> "${player.reciterName} · ${strings.downloadFormat.format(player.audioSizeMb)}"
+                    val statusTag = when (player.audioStatus) {
+                        SurahAudioStatus.DOWNLOADED -> "✓"
+                        SurahAudioStatus.DOWNLOADING -> "${(player.downloadProgress * 100).roundToInt()}%"
+                        SurahAudioStatus.NOT_DOWNLOADED -> "%.1fM".format(player.audioSizeMb)
                     }
                     Text(
-                        text = subtitle,
-                        color = SakinaOrbitalColors.WarmCream.copy(alpha = 0.92f),
+                        text = "· ${player.reciterName} ($statusTag)",
+                        color = SakinaOrbitalColors.WarmCream.copy(alpha = 0.88f),
                         fontSize = 11.sp,
-                        lineHeight = 18.sp,
                         fontFamily = FontFamily.SansSerif,
-                        style = TextStyle(fontFeatureSettings = "tnum"),
+                        style = TextStyle(
+                            fontFeatureSettings = "tnum",
+                            platformStyle = PlatformTextStyle(includeFontPadding = false)
+                        ),
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
                     )
                 }
 
