@@ -172,14 +172,28 @@ private fun RecitersAndOfflineSection(
     // قائمة القراء المعتمدين للبحث السريع (بشارات خطية ذهبية خالية من صور الأشخاص)
     val featuredReciters = remember {
         listOf(
+            "مشاري راشد العفاسي" to "حفص عن عاصم",
+            "محمود خليل الحصري" to "حفص / ورش",
+            "عبد الباسط عبد الصمد" to "حفص / ورش",
+            "ماهر المعيقلي" to "حفص عن عاصم",
+            "عبد الرحمن السديس" to "حفص عن عاصم",
+            "سعود الشريم" to "حفص عن عاصم",
+            "سعد الغامدي" to "حفص عن عاصم",
+            "ياسر الدوسري" to "حفص عن عاصم",
+            "ناصر القطامي" to "حفص عن عاصم",
+            "فارس عباد" to "حفص عن عاصم",
+            "أحمد العجمي" to "حفص عن عاصم",
+            "أبو بكر الشاطري" to "حفص عن عاصم",
+            "محمد أيوب" to "حفص عن عاصم",
+            "علي الحذيفي" to "حفص عن عاصم",
+            "صلاح بو خاطر" to "حفص عن عاصم",
+            "محمود علي البنا" to "حفص عن عاصم",
+            "عبد الرشيد صوفي" to "ورش عن نافع",
             "عمر القزابري" to "ورش عن نافع",
             "العيون الكوشي" to "ورش عن نافع",
             "ياسين الجزائري" to "ورش عن نافع",
-            "محمود خليل الحصري" to "حفص / ورش",
-            "عبد الباسط عبد الصمد" to "حفص / ورش",
             "إبراهيم الدوسري" to "ورش عن نافع",
-            "محمد صديق المنشاوي" to "حفص عن عاصم",
-            "مشاري راشد العفاسي" to "حفص عن عاصم"
+            "محمد صديق المنشاوي" to "حفص عن عاصم"
         )
     }
     val filteredReciters = remember(reciterQuery) {
@@ -197,7 +211,7 @@ private fun RecitersAndOfflineSection(
                 title = state.player.reciterName,
                 subtitle = "القارئ النشط حالياً · تلاوة خاشعة",
                 statsLine = "السور الجاهزة أوفلاين: ${downloaded.size} سورة · اضغط لتغيير القارئ",
-                iconRes = R.drawable.ic_3d_mic,
+                iconRes = SakinaQuranDownloadManager.reciterPortraitRes(state.player.reciterName),
                 ctaLabel = "تغيير\n▾",
                 onCtaClick = onReciterClick
             )
@@ -244,12 +258,7 @@ private fun RecitersAndOfflineSection(
         // بطاقات القراء بالنمط المتناوب يميناً ويساراً (22800.jpg) مع ميداليات خضراء-ذهبية منحوتة (22827.jpg)
         items(filteredReciters.indices.toList(), key = { idx -> "rec_stagger_$idx" }) { idx ->
             val (rName, rStyle) = filteredReciters[idx]
-            val medRes = when (idx % 4) {
-                0 -> R.drawable.ic_3d_mic
-                1 -> R.drawable.ic_3d_quran_stand
-                2 -> R.drawable.ic_3d_mosque
-                else -> R.drawable.ic_3d_lantern
-            }
+            val medRes = SakinaQuranDownloadManager.reciterPortraitRes(rName)
             SakinaStaggeredTimelineCard(
                 indexNumber = idx + 1,
                 title = rName,

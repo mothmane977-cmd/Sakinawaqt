@@ -174,8 +174,81 @@ object SakinaQuranDownloadManager {
             nameEn = "Ibrahim Al-Dosari (Warsh)",
             riwaya = QuranRiwaya.WARSH,
             serverUrl = "https://server10.mp3quran.net/ibrahim_dosri/Rewayat-Warsh-A-n-Nafi/"
+        ),
+        QuranReciter(
+            id = "sudais",
+            nameAr = "عبد الرحمن السديس",
+            nameEn = "Abdul Rahman Al-Sudais",
+            riwaya = QuranRiwaya.HAFS,
+            serverUrl = "https://server11.mp3quran.net/sds/"
+        ),
+        QuranReciter(
+            id = "ajamy",
+            nameAr = "أحمد العجمي",
+            nameEn = "Ahmad Al-Ajamy",
+            riwaya = QuranRiwaya.HAFS,
+            serverUrl = "https://server10.mp3quran.net/ajm/128/"
+        ),
+        QuranReciter(
+            id = "shatri",
+            nameAr = "أبو بكر الشاطري",
+            nameEn = "Abu Bakr Al-Shatri",
+            riwaya = QuranRiwaya.HAFS,
+            serverUrl = "https://server11.mp3quran.net/shatri/"
+        ),
+        QuranReciter(
+            id = "ayyub",
+            nameAr = "محمد أيوب",
+            nameEn = "Muhammad Ayyub",
+            riwaya = QuranRiwaya.HAFS,
+            serverUrl = "https://server8.mp3quran.net/ayyub/"
+        ),
+        QuranReciter(
+            id = "hudhaify",
+            nameAr = "علي الحذيفي",
+            nameEn = "Ali Al-Hudhaify",
+            riwaya = QuranRiwaya.HAFS,
+            serverUrl = "https://server9.mp3quran.net/hthfi/"
+        ),
+        QuranReciter(
+            id = "bukhatir",
+            nameAr = "صلاح بو خاطر",
+            nameEn = "Salah Bukhatir",
+            riwaya = QuranRiwaya.HAFS,
+            serverUrl = "https://server8.mp3quran.net/bu_khtr/"
+        ),
+        QuranReciter(
+            id = "banna",
+            nameAr = "محمود علي البنا",
+            nameEn = "Mahmoud Ali Al-Banna",
+            riwaya = QuranRiwaya.HAFS,
+            serverUrl = "https://server8.mp3quran.net/bna/"
         )
     )
+
+    fun reciterPortraitRes(nameOrId: String): Int {
+        val k = nameOrId.lowercase()
+        return when {
+            k.contains("عفاسي") || k.contains("afasy") -> R.drawable.ic_reciter_afasy
+            k.contains("حصري") || k.contains("husary") -> R.drawable.ic_reciter_husary
+            k.contains("باسط") || k.contains("basit") -> R.drawable.ic_reciter_basit
+            k.contains("معيقلي") || k.contains("maher") -> R.drawable.ic_reciter_maher
+            k.contains("ياسر") || k.contains("yasser") -> R.drawable.ic_reciter_yasser
+            k.contains("قطامي") || k.contains("qatami") -> R.drawable.ic_reciter_qatami
+            k.contains("غامدي") || k.contains("ghamdi") -> R.drawable.ic_reciter_ghamdi
+            k.contains("شريم") || k.contains("shuraim") -> R.drawable.ic_reciter_shuraim
+            k.contains("فارس") || k.contains("fares") -> R.drawable.ic_reciter_fares
+            k.contains("صوفي") || k.contains("soufi") -> R.drawable.ic_reciter_soufi
+            k.contains("سديس") || k.contains("sudais") -> R.drawable.ic_reciter_sudais
+            k.contains("عجمي") || k.contains("ajamy") -> R.drawable.ic_reciter_ajamy
+            k.contains("شاطري") || k.contains("shatri") -> R.drawable.ic_reciter_shatri
+            k.contains("أيوب") || k.contains("ayyub") -> R.drawable.ic_reciter_ayyub
+            k.contains("حذيفي") || k.contains("hudhaify") -> R.drawable.ic_reciter_hudhaify
+            k.contains("خاطر") || k.contains("bukhatir") -> R.drawable.ic_reciter_bukhatir
+            k.contains("البنا") || k.contains("banna") -> R.drawable.ic_reciter_banna
+            else -> R.drawable.ic_3d_mic
+        }
+    }
 
     private fun ensureCatalog(context: Context) {
         if (catalogLoaded) return
