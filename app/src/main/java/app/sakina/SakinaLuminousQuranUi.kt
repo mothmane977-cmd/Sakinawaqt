@@ -2240,37 +2240,37 @@ private fun QuranMushafReaderContent(
                 .fillMaxWidth()
                 .padding(horizontal = 8.dp, vertical = 8.dp)
         ) {
+            var expandedReaderMenu by remember { mutableIntStateOf(0) } // 0=مغلق، 1=أدوات القراءة، 2=إعدادات العرض
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(22.dp))
+                    .clip(RoundedCornerShape(20.dp))
                     .background(
                         Brush.verticalGradient(
                             colors = listOf(Color(0xF206181B), Color(0xEC092324))
                         )
                     )
                     .border(
-                        width = 1.dp,
+                        width = 0.95.dp,
                         brush = SakinaLuxuryPalette.MetallicGoldTextBrush,
-                        shape = RoundedCornerShape(22.dp)
+                        shape = RoundedCornerShape(20.dp)
                     )
-                    .padding(horizontal = 10.dp, vertical = 9.dp),
+                    .padding(horizontal = 8.dp, vertical = 5.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
+                // شريط علوي رقيق جداً (صف واحد فقط) يحفظ أكبر مساحة لصفحة القرآن الكريم (v76)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    // ميدالية الرجوع الذهبية المعدنية البارزة (تنخفض عند الضغط وتخرج بعدها)
                     SakinaTactileGoldCoinButton(
                         onClick = onCloseReader,
-                        size = 40.dp,
+                        size = 34.dp,
                         drawableRes = R.drawable.ic_quran_back_gold_3d,
                         contentDescription = strings.backDesc
                     )
 
-                    // اسم السورة ورقم الصفحة بخط أميري ذهبي محفور
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.Center,
@@ -2281,7 +2281,7 @@ private fun QuranMushafReaderContent(
                             style = TextStyle(
                                 brush = SakinaLuxuryPalette.MetallicGoldTextBrush,
                                 shadow = SakinaLuxuryPalette.GoldEngravedShadow,
-                                fontSize = 17.sp,
+                                fontSize = 15.5.sp,
                                 fontWeight = FontWeight.Bold,
                                 fontFamily = headingFontFamily,
                                 platformStyle = PlatformTextStyle(includeFontPadding = false)
@@ -2294,7 +2294,7 @@ private fun QuranMushafReaderContent(
                             style = TextStyle(
                                 brush = SakinaLuxuryPalette.MetallicGoldTextBrush,
                                 shadow = SakinaLuxuryPalette.GoldEngravedShadow,
-                                fontSize = 15.5.sp,
+                                fontSize = 14.5.sp,
                                 fontWeight = FontWeight.Bold,
                                 fontFamily = SakinaNumeralFont,
                                 fontFeatureSettings = "tnum",
@@ -2304,19 +2304,29 @@ private fun QuranMushafReaderContent(
                         )
                     }
 
-                    // ميداليتا المرجعية والوضع الليلي الذهبيتان 3D
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
+                        ReaderTopChip(
+                            label = if (expandedReaderMenu == 1) "أدوات ▴" else "أدوات ▾",
+                            isActive = expandedReaderMenu == 1,
+                            bodyFontFamily = bodyFontFamily,
+                            onClick = { expandedReaderMenu = if (expandedReaderMenu == 1) 0 else 1 }
+                        )
+                        ReaderTopChip(
+                            label = if (expandedReaderMenu == 2) "عرض ▴" else "⚙",
+                            isActive = expandedReaderMenu == 2,
+                            bodyFontFamily = bodyFontFamily,
+                            onClick = { expandedReaderMenu = if (expandedReaderMenu == 2) 0 else 2 }
+                        )
                         Box(
                             modifier = Modifier
-                                .size(38.dp)
+                                .size(32.dp)
                                 .clip(CircleShape)
                                 .then(
-                                    if (isCurrentPageBookmarked) {
-                                        Modifier.border(1.8.dp, SakinaLuxuryColors.EmeraldGlow, CircleShape)
-                                    } else Modifier
+                                    if (isCurrentPageBookmarked) Modifier.border(1.5.dp, SakinaLuxuryColors.EmeraldGlow, CircleShape)
+                                    else Modifier
                                 )
                                 .clickable { onToggleBookmark(); showBookmarks10Dialog = true },
                             contentAlignment = Alignment.Center
@@ -2328,80 +2338,53 @@ private fun QuranMushafReaderContent(
                                 modifier = Modifier.fillMaxSize()
                             )
                         }
-
-                        Box(
-                            modifier = Modifier
-                                .size(38.dp)
-                                .clip(CircleShape)
-                                .then(
-                                    if (!isParchment) {
-                                        Modifier.border(1.6.dp, SakinaLuxuryColors.SoftGoldGlow, CircleShape)
-                                    } else Modifier
-                                )
-                                .clickable(onClick = onToggleReaderTheme)
-                                .semantics { contentDescription = strings.themeToggleDesc },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Image(
-                                painter = painterResource(id = R.drawable.ic_quran_night_gold_3d),
-                                contentDescription = strings.themeToggleDesc,
-                                contentScale = ContentScale.Fit,
-                                modifier = Modifier.fillMaxSize()
-                            )
-                        }
                     }
                 }
 
-                Spacer(modifier = Modifier.height(7.dp))
-
-                // شرائح التحكم السريع: الرواية · التجويد/ورش · زر العين للتسميع · إعدادات العرض
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    ReaderTopChip(
-                        label = if (state.riwayah == QuranRiwayah.HAFS) strings.hafsShort else strings.warshShort,
-                        isActive = true,
-                        bodyFontFamily = bodyFontFamily,
-                        onClick = onRiwayahToggle
-                    )
-                    ReaderTopChip(
-                        label = if (state.riwayah == QuranRiwayah.HAFS) {
-                            if (state.isTajweedEnabled) "${strings.tajweedLabel} ✓" else strings.tajweedLabel
-                        } else {
-                            strings.warshUsulLabel
-                        },
-                        isActive = state.riwayah == QuranRiwayah.WARSH || state.isTajweedEnabled,
-                        bodyFontFamily = bodyFontFamily,
-                        onClick = {
-                            if (state.riwayah == QuranRiwayah.HAFS) onToggleTajweed()
-                            else activeRuleExplanation = WarshUsulRule.BADAL.arabicTitle to WarshUsulRule.BADAL.explanation
+                // قائمة منبثقة 1: أدوات القراءة والتدبر (تتوسع بسلاسة عند الضغط)
+                AnimatedVisibility(visible = expandedReaderMenu == 1) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        ReaderTopChip("تفسير", false, bodyFontFamily) { expandedReaderMenu = 0; showPageTafsirDialog = true }
+                        ReaderTopChip("معاني", false, bodyFontFamily) { expandedReaderMenu = 0; showMeaningsDialog = true }
+                        ReaderTopChip(if (hideAyahsForTest) "👁 إظهار" else "👁 تسميع", hideAyahsForTest, bodyFontFamily) {
+                            hideAyahsForTest = !hideAyahsForTest
                         }
-                    )
-                    ReaderTopChip(
-                        label = if (hideAyahsForTest) "👁 إظهار" else "👁 تسميع",
-                        isActive = hideAyahsForTest,
-                        bodyFontFamily = bodyFontFamily,
-                        onClick = { hideAyahsForTest = !hideAyahsForTest }
-                    )
-                    ReaderTopChip(
-                        label = "تفسير",
-                        isActive = false,
-                        bodyFontFamily = bodyFontFamily,
-                        onClick = { showPageTafsirDialog = true }
-                    )
-                    ReaderTopChip(
-                        label = "معاني",
-                        isActive = false,
-                        bodyFontFamily = bodyFontFamily,
-                        onClick = { showMeaningsDialog = true }
-                    )
-                    ReaderTopChip(
-                        label = "⚙",
-                        isActive = false,
-                        bodyFontFamily = bodyFontFamily,
-                        onClick = { showDisplayDialog = true }
-                    )
+                        ReaderTopChip("انتقال ص", false, bodyFontFamily) { expandedReaderMenu = 0; showJumpPageDialog = true }
+                    }
+                }
+
+                // قائمة منبثقة 2: الرواية والتجويد والوضع الليلي وإعدادات الورق والحزم
+                AnimatedVisibility(visible = expandedReaderMenu == 2) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        ReaderTopChip(
+                            label = if (state.riwayah == QuranRiwayah.HAFS) strings.hafsShort else strings.warshShort,
+                            isActive = true,
+                            bodyFontFamily = bodyFontFamily,
+                            onClick = onRiwayahToggle
+                        )
+                        ReaderTopChip(
+                            label = if (state.riwayah == QuranRiwayah.HAFS) {
+                                if (state.isTajweedEnabled) "${strings.tajweedLabel} ✓" else strings.tajweedLabel
+                            } else strings.warshUsulLabel,
+                            isActive = state.riwayah == QuranRiwayah.WARSH || state.isTajweedEnabled,
+                            bodyFontFamily = bodyFontFamily,
+                            onClick = {
+                                if (state.riwayah == QuranRiwayah.HAFS) onToggleTajweed()
+                                else activeRuleExplanation = WarshUsulRule.BADAL.arabicTitle to WarshUsulRule.BADAL.explanation
+                            }
+                        )
+                        ReaderTopChip(if (isParchment) "ليلي" else "نهاري", !isParchment, bodyFontFamily, onClick = onToggleReaderTheme)
+                        ReaderTopChip("الورق", false, bodyFontFamily) { expandedReaderMenu = 0; showDisplayDialog = true }
+                        ReaderTopChip("1080px", isWebpPackReady, bodyFontFamily) { expandedReaderMenu = 0; showWebpPacksDialog = true }
+                    }
                 }
             }
         }

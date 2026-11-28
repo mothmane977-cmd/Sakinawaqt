@@ -193,117 +193,72 @@ private fun RecitersAndOfflineSection(
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         item(key = "rec_active") {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(20.dp))
-                    .background(Brush.horizontalGradient(listOf(Color(0xFF0B3C31), Color(0xFF125A48), Color(0xFF072520))))
-                    .border(1.1.dp, SakinaLuxuryColors.SoftGoldGlow.copy(alpha = 0.75f), RoundedCornerShape(20.dp))
-                    .clickable(onClick = onReciterClick)
-                    .padding(horizontal = 14.dp, vertical = 11.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                SakinaEmeraldGoldMedallion(drawableRes = R.drawable.ic_3d_mic, size = 40.dp)
-                Column(modifier = Modifier.weight(1f)) {
-                    Text("القارئ النشط حالياً", color = SakinaOrbitalColors.WarmCream.copy(alpha = 0.75f), fontSize = 10.5.sp, fontFamily = bodyFontFamily)
-                    Text(state.player.reciterName, color = SakinaLuxuryColors.SoftGoldGlow, fontSize = 15.sp, fontWeight = FontWeight.Bold, fontFamily = headingFontFamily, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(SakinaLuxuryPalette.MetallicGoldButtonBrush)
-                        .clickable(onClick = onExpandPlayerClick)
-                        .padding(horizontal = 11.dp, vertical = 6.dp)
-                ) {
-                    Text("المشغّل", color = Color(0xFF071A18), fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, fontFamily = bodyFontFamily)
-                }
-            }
+            SakinaMihrabArchCard(
+                title = state.player.reciterName,
+                subtitle = "القارئ النشط حالياً · تلاوة خاشعة",
+                statsLine = "السور الجاهزة أوفلاين: ${downloaded.size} سورة · اضغط لتغيير القارئ",
+                iconRes = R.drawable.ic_3d_mic,
+                ctaLabel = "تغيير\n▾",
+                onCtaClick = onReciterClick
+            )
         }
 
         item(key = "rec_search") {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(Color(0xE6051C19))
-                    .border(0.8.dp, goldBorder.copy(alpha = 0.45f), RoundedCornerShape(14.dp))
-                    .padding(horizontal = 10.dp, vertical = 6.dp)
+            var searchOpen by remember { mutableStateOf(false) }
+            SakinaExpandableLuxurySection(
+                title = "البحث السريع عن القراء (${filteredReciters.size})",
+                subtitle = "تصفية فورية برواية ورش عن نافع أو حفص عن عاصم",
+                iconRes = R.drawable.ic_3d_quran_stand,
+                expanded = searchOpen,
+                onToggle = { searchOpen = !searchOpen },
+                direction = ExpandDirection.START
             ) {
-                Icon(Icons.Rounded.Search, contentDescription = null, tint = SakinaLuxuryColors.SoftGoldGlow, modifier = Modifier.size(16.dp))
-                Spacer(modifier = Modifier.width(6.dp))
-                Box(modifier = Modifier.weight(1f)) {
-                    if (reciterQuery.isEmpty()) {
-                        Text("ابحث عن قارئ (ورش / حفص)...", color = SakinaOrbitalColors.WarmCream.copy(alpha = 0.45f), fontSize = 11.5.sp, fontFamily = bodyFontFamily)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(Color(0xE6041614))
+                        .border(0.8.dp, goldBorder.copy(alpha = 0.50f), RoundedCornerShape(14.dp))
+                        .padding(horizontal = 10.dp, vertical = 7.dp)
+                ) {
+                    Icon(Icons.Rounded.Search, contentDescription = null, tint = SakinaLuxuryColors.SoftGoldGlow, modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Box(modifier = Modifier.weight(1f)) {
+                        if (reciterQuery.isEmpty()) {
+                            Text("اكتب اسم القارئ أو الرواية...", color = SakinaOrbitalColors.WarmCream.copy(alpha = 0.45f), fontSize = 11.5.sp, fontFamily = bodyFontFamily)
+                        }
+                        BasicTextField(
+                            value = reciterQuery,
+                            onValueChange = { reciterQuery = it },
+                            singleLine = true,
+                            textStyle = TextStyle(color = SakinaOrbitalColors.WarmCream, fontSize = 12.sp, fontFamily = bodyFontFamily),
+                            cursorBrush = SolidColor(SakinaLuxuryColors.SoftGoldGlow),
+                            modifier = Modifier.fillMaxWidth()
+                        )
                     }
-                    BasicTextField(
-                        value = reciterQuery,
-                        onValueChange = { reciterQuery = it },
-                        singleLine = true,
-                        textStyle = TextStyle(color = SakinaOrbitalColors.WarmCream, fontSize = 12.sp, fontFamily = bodyFontFamily),
-                        cursorBrush = SolidColor(SakinaLuxuryColors.SoftGoldGlow),
-                        modifier = Modifier.fillMaxWidth()
-                    )
                 }
             }
         }
 
-        item(key = "rec_cards") {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                // نمط 1: بطاقتان توأمتان مقوّستان لأبرز القراء
-                if (filteredReciters.size >= 2) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        val topTwo = filteredReciters.take(2)
-                        for (i in topTwo.indices) {
-                            val (rName, rStyle) = topTwo[i]
-                            Column(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .clip(RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp, bottomStart = 14.dp, bottomEnd = 14.dp))
-                                    .background(Brush.verticalGradient(listOf(Color(0xFF0B372D), Color(0xFF051C18))))
-                                    .border(0.95.dp, goldBorder, RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp, bottomStart = 14.dp, bottomEnd = 14.dp))
-                                    .clickable(onClick = onReciterClick)
-                                    .padding(horizontal = 10.dp, vertical = 12.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(5.dp)
-                            ) {
-                                SakinaEmeraldGoldMedallion(
-                                    drawableRes = if (i == 0) R.drawable.ic_3d_quran_stand else R.drawable.ic_3d_mosque,
-                                    size = 38.dp
-                                )
-                                Text(rName, color = SakinaLuxuryColors.SoftGoldGlow, fontSize = 12.sp, fontWeight = FontWeight.Bold, fontFamily = headingFontFamily, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text(rStyle, color = SakinaOrbitalColors.WarmCream.copy(alpha = 0.72f), fontSize = 10.sp, fontFamily = bodyFontFamily, maxLines = 1)
-                            }
-                        }
-                    }
-                }
-                // نمط 2: كبسولات أفقية رشيقة لبقية القراء
-                val rest = if (filteredReciters.size > 2) filteredReciters.drop(2) else filteredReciters
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(rest) { (rName, rStyle) ->
-                        Row(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(24.dp))
-                                .background(velvetBg)
-                                .border(0.85.dp, goldBorder.copy(alpha = 0.55f), RoundedCornerShape(24.dp))
-                                .clickable(onClick = onReciterClick)
-                                .padding(horizontal = 11.dp, vertical = 7.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            SakinaEmeraldGoldMedallion(drawableRes = R.drawable.ic_3d_mic, size = 28.dp)
-                            Column {
-                                Text(rName, color = SakinaLuxuryColors.SoftGoldGlow, fontSize = 11.5.sp, fontWeight = FontWeight.Bold, fontFamily = bodyFontFamily, maxLines = 1)
-                                Text(rStyle, color = SakinaOrbitalColors.WarmCream.copy(alpha = 0.70f), fontSize = 9.5.sp, fontFamily = bodyFontFamily, maxLines = 1)
-                            }
-                        }
-                    }
-                }
+        // بطاقات القراء بالنمط المتناوب يميناً ويساراً (22800.jpg) مع ميداليات خضراء-ذهبية منحوتة (22827.jpg)
+        items(filteredReciters.indices.toList(), key = { idx -> "rec_stagger_$idx" }) { idx ->
+            val (rName, rStyle) = filteredReciters[idx]
+            val medRes = when (idx % 4) {
+                0 -> R.drawable.ic_3d_mic
+                1 -> R.drawable.ic_3d_quran_stand
+                2 -> R.drawable.ic_3d_mosque
+                else -> R.drawable.ic_3d_lantern
             }
+            SakinaStaggeredTimelineCard(
+                indexNumber = idx + 1,
+                title = rName,
+                badgeOne = rStyle,
+                badgeTwo = if (idx < 3) "مميّز" else "متاح",
+                iconRes = medRes,
+                alignEnd = idx % 2 == 1,
+                onClick = onReciterClick
+            )
         }
 
         item(key = "rec_dl_title") {

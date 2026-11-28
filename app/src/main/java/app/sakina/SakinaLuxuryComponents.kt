@@ -1,4 +1,10 @@
 package app.sakina
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.fadeIn
 import androidx.compose.ui.draw.rotate
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.expandVertically
@@ -632,6 +638,16 @@ fun SakinaTactileGoldCoinButton(
     Box(
         modifier = modifier
             .size(size)
+            .drawBehind {
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(Color(0x55F2DAA4), Color(0x00F2DAA4)),
+                        center = Offset(this.size.width / 2f, this.size.height / 2f),
+                        radius = this.size.minDimension * 0.68f
+                    ),
+                    radius = this.size.minDimension * 0.68f
+                )
+            }
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
@@ -672,7 +688,7 @@ fun SakinaGold3DSlider(
     val clamped = value.coerceIn(0f, 1f)
     Canvas(
         modifier = modifier
-            .height(28.dp)
+            .height(30.dp)
             .pointerInput(Unit) {
                 detectTapGestures { offset ->
                     val frac = (offset.x / size.width.toFloat()).coerceIn(0f, 1f)
@@ -688,40 +704,40 @@ fun SakinaGold3DSlider(
             }
     ) {
         val cy = size.height / 2f
-        val thumbR = 11.dp.toPx()
-        val trackH = 7.dp.toPx()
+        val thumbR = 12.dp.toPx()
+        val trackH = 7.5.dp.toPx()
         val startX = thumbR
         val endX = (size.width - thumbR).coerceAtLeast(startX + 1f)
         val trackW = (endX - startX).coerceAtLeast(1f)
         val thumbX = startX + trackW * clamped
 
-        // 1. Recessed translucent obsidian-glass track (22684.jpg)
+        // 1. Recessed translucent obsidian-glass pill track (22684.jpg)
         drawRoundRect(
-            color = Color(0x66273A42),
+            color = Color(0x881D2F36),
             topLeft = Offset(startX, cy - trackH / 2f),
             size = Size(trackW, trackH),
             cornerRadius = CornerRadius(trackH / 2f, trackH / 2f)
         )
         drawRoundRect(
-            color = Color(0x40FFFFFF),
+            color = Color(0x55FFFFFF),
             topLeft = Offset(startX, cy - trackH / 2f),
             size = Size(trackW, trackH),
             cornerRadius = CornerRadius(trackH / 2f, trackH / 2f),
-            style = Stroke(width = 0.75.dp.toPx())
+            style = Stroke(width = 0.8.dp.toPx())
         )
 
-        // 2. Radiant outer golden bloom + 3D brushed metallic gold filled track
+        // 2. Double-layered radiant golden bloom + sculpted 3D gold bar
         val fillW = (thumbX - startX).coerceAtLeast(0f)
         if (fillW > 1f) {
             drawRoundRect(
-                color = Color(0x38F4CE6A),
-                topLeft = Offset(startX - 2.dp.toPx(), cy - trackH * 0.95f),
-                size = Size(fillW + 4.dp.toPx(), trackH * 1.9f),
-                cornerRadius = CornerRadius(trackH, trackH)
+                color = Color(0x48FFE184),
+                topLeft = Offset(startX - 3.dp.toPx(), cy - trackH * 1.15f),
+                size = Size(fillW + 6.dp.toPx(), trackH * 2.3f),
+                cornerRadius = CornerRadius(trackH * 1.15f, trackH * 1.15f)
             )
             drawRoundRect(
                 brush = Brush.verticalGradient(
-                    colors = listOf(Color(0xFFFFF2B8), Color(0xFFF3C862), Color(0xFFC9902B)),
+                    colors = listOf(Color(0xFFFFF8D6), Color(0xFFF6CE69), Color(0xFFD69A2D), Color(0xFF9C6916)),
                     startY = cy - trackH / 2f,
                     endY = cy + trackH / 2f
                 ),
@@ -729,49 +745,56 @@ fun SakinaGold3DSlider(
                 size = Size(fillW, trackH),
                 cornerRadius = CornerRadius(trackH / 2f, trackH / 2f)
             )
+            // Specular gold top ridge
+            drawLine(
+                color = Color(0xCCFFFFFF),
+                start = Offset(startX + trackH / 2f, cy - trackH * 0.28f),
+                end = Offset((startX + fillW - trackH / 3f).coerceAtLeast(startX + trackH / 2f), cy - trackH * 0.28f),
+                strokeWidth = 1.dp.toPx(),
+                cap = StrokeCap.Round
+            )
         }
 
-        // 3. Soft golden halo behind 3D gold jewel sphere thumb
+        // 3. Radiant golden halo + sculpted 3D metallic gold jewel sphere thumb
         drawCircle(
             brush = Brush.radialGradient(
-                colors = listOf(Color(0x70FFE89C), Color(0x00FFE89C)),
+                colors = listOf(Color(0x88FFEB9C), Color(0x28F2C75C), Color(0x00F2C75C)),
                 center = Offset(thumbX, cy),
-                radius = thumbR * 1.85f
+                radius = thumbR * 2.1f
             ),
-            radius = thumbR * 1.85f,
+            radius = thumbR * 2.1f,
             center = Offset(thumbX, cy)
         )
-        // Outer metallic gold bevel ring
         drawCircle(
             brush = Brush.linearGradient(
-                colors = listOf(Color(0xFFFFF7D2), Color(0xFFD5A03C), Color(0xFF7D5413)),
+                colors = listOf(Color(0xFFFFFBE0), Color(0xFFE0AB42), Color(0xFF754D0E)),
                 start = Offset(thumbX - thumbR, cy - thumbR),
                 end = Offset(thumbX + thumbR, cy + thumbR)
             ),
             radius = thumbR,
             center = Offset(thumbX, cy)
         )
-        // Inner sculpted 3D gold orb
         drawCircle(
             brush = Brush.radialGradient(
-                colors = listOf(Color(0xFFFFFFFF), Color(0xFFFFEBA8), Color(0xFFD9A643), Color(0xFF8C5F18)),
-                center = Offset(thumbX - thumbR * 0.28f, cy - thumbR * 0.28f),
+                colors = listOf(Color(0xFFFFFFFF), Color(0xFFFFF0B8), Color(0xFFDDA843), Color(0xFF8C5E14)),
+                center = Offset(thumbX - thumbR * 0.30f, cy - thumbR * 0.30f),
                 radius = thumbR * 1.15f
             ),
             radius = thumbR * 0.84f,
             center = Offset(thumbX, cy)
         )
-        // Specular gleam dot
         drawCircle(
-            color = Color(0xEEFFFFFF),
-            radius = thumbR * 0.22f,
+            color = Color(0xF5FFFFFF),
+            radius = thumbR * 0.25f,
             center = Offset(thumbX - thumbR * 0.28f, cy - thumbR * 0.30f)
         )
     }
 }
 
+enum class ExpandDirection { DOWN, UP, START, END }
+
 /**
- * أيقونة ميدالية زمردية-ذهبية منحوتة صغيرة للاستخدام داخل التبويبات والقوائم (v75).
+ * أيقونة ميدالية زمردية-ذهبية منحوتة صغيرة للاستخدام داخل التبويبات والقوائم (22827.jpg).
  */
 @Composable
 fun SakinaEmeraldGoldMedallion(
@@ -796,7 +819,7 @@ fun SakinaEmeraldGoldMedallion(
 }
 
 /**
- * قسم قابل للتوسع والانبثاق السلس بتصميم زمردي-ذهبي موحّد لتخفيف ازدحام الشاشات (v75).
+ * قسم قابل للتوسع والانبثاق السلس بـ 4 اتجاهات حركة (أسفل / أعلى / يمين / يسار) — v76.
  */
 @Composable
 fun SakinaExpandableLuxurySection(
@@ -806,6 +829,7 @@ fun SakinaExpandableLuxurySection(
     expanded: Boolean,
     onToggle: () -> Unit,
     modifier: Modifier = Modifier,
+    direction: ExpandDirection = ExpandDirection.DOWN,
     trailingBadge: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
@@ -814,6 +838,19 @@ fun SakinaExpandableLuxurySection(
         animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
         label = "expandChevron"
     )
+    val enterAnim = when (direction) {
+        ExpandDirection.DOWN -> expandVertically(spring(stiffness = Spring.StiffnessMediumLow)) + fadeIn()
+        ExpandDirection.UP -> slideInVertically(spring(stiffness = Spring.StiffnessMediumLow)) { it / 2 } + fadeIn()
+        ExpandDirection.START -> slideInHorizontally(spring(stiffness = Spring.StiffnessMediumLow)) { it / 2 } + fadeIn()
+        ExpandDirection.END -> slideInHorizontally(spring(stiffness = Spring.StiffnessMediumLow)) { -it / 2 } + fadeIn()
+    }
+    val exitAnim = when (direction) {
+        ExpandDirection.DOWN -> shrinkVertically(spring(stiffness = Spring.StiffnessMediumLow)) + fadeOut()
+        ExpandDirection.UP -> slideOutVertically(spring(stiffness = Spring.StiffnessMediumLow)) { it / 2 } + fadeOut()
+        ExpandDirection.START -> slideOutHorizontally(spring(stiffness = Spring.StiffnessMediumLow)) { it / 2 } + fadeOut()
+        ExpandDirection.END -> slideOutHorizontally(spring(stiffness = Spring.StiffnessMediumLow)) { -it / 2 } + fadeOut()
+    }
+
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -868,11 +905,7 @@ fun SakinaExpandableLuxurySection(
                 modifier = Modifier.rotate(chevronAngle)
             )
         }
-        AnimatedVisibility(
-            visible = expanded,
-            enter = expandVertically(animationSpec = spring(stiffness = Spring.StiffnessMediumLow)),
-            exit = shrinkVertically(animationSpec = spring(stiffness = Spring.StiffnessMediumLow))
-        ) {
+        AnimatedVisibility(visible = expanded, enter = enterAnim, exit = exitAnim) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -880,6 +913,220 @@ fun SakinaExpandableLuxurySection(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 content = content
             )
+        }
+    }
+}
+
+/**
+ * بطاقة قوس المحراب الإسلامي المدبّب (مستوحاة من 22799.jpg):
+ * إطار محرابي ذهبي + خلفية زمردية مخملية + ميدالية خضراء-ذهبية علوية + خط ضوئي + زر دائري سفلي.
+ */
+@Composable
+fun SakinaMihrabArchCard(
+    title: String,
+    subtitle: String,
+    statsLine: String,
+    @androidx.annotation.DrawableRes iconRes: Int,
+    ctaLabel: String,
+    onCtaClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .clickable(onClick = onCtaClick)
+    ) {
+        Canvas(modifier = Modifier.matchParentSize()) {
+            val w = size.width
+            val h = size.height
+            val archTop = 26.dp.toPx()
+            val r = 20.dp.toPx()
+            val p = androidx.compose.ui.graphics.Path().apply {
+                moveTo(w / 2f, 2.dp.toPx())
+                quadraticBezierTo(w * 0.72f, archTop * 0.45f, w - r, archTop)
+                quadraticBezierTo(w - 2.dp.toPx(), archTop + 4.dp.toPx(), w - 2.dp.toPx(), archTop + r)
+                lineTo(w - 2.dp.toPx(), h - r)
+                quadraticBezierTo(w - 2.dp.toPx(), h - 2.dp.toPx(), w - r, h - 2.dp.toPx())
+                lineTo(r, h - 2.dp.toPx())
+                quadraticBezierTo(2.dp.toPx(), h - 2.dp.toPx(), 2.dp.toPx(), h - r)
+                lineTo(2.dp.toPx(), archTop + r)
+                quadraticBezierTo(2.dp.toPx(), archTop + 4.dp.toPx(), r, archTop)
+                quadraticBezierTo(w * 0.28f, archTop * 0.45f, w / 2f, 2.dp.toPx())
+                close()
+            }
+            drawPath(
+                path = p,
+                brush = Brush.verticalGradient(listOf(Color(0xF00A392E), Color(0xF2041C18)))
+            )
+            drawPath(
+                path = p,
+                brush = Brush.verticalGradient(listOf(Color(0xFFF5DE9A), Color(0xFFC4943A), Color(0xFF8D6721))),
+                style = Stroke(width = 1.35.dp.toPx())
+            )
+        }
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 24.dp, bottom = 16.dp, start = 18.dp, end = 18.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(7.dp)
+        ) {
+            SakinaEmeraldGoldMedallion(drawableRes = iconRes, size = 54.dp)
+            Text(
+                text = title,
+                style = TextStyle(
+                    brush = SakinaLuxuryPalette.MetallicGoldTextBrush,
+                    fontSize = 19.sp,
+                    fontWeight = FontWeight.Bold,
+                    fontFamily = SakinaHeadingFont
+                ),
+                textAlign = TextAlign.Center
+            )
+            Text(
+                text = subtitle,
+                color = SakinaOrbitalColors.WarmCream.copy(alpha = 0.85f),
+                fontSize = 12.sp,
+                fontFamily = SakinaBodyFont,
+                textAlign = TextAlign.Center
+            )
+            // خط ضوئي زمردي-ذهبي بنقطتي نور في الطرفين (22799.jpg)
+            Canvas(modifier = Modifier.fillMaxWidth(0.76f).height(8.dp)) {
+                val cy = size.height / 2f
+                drawLine(
+                    brush = Brush.horizontalGradient(listOf(Color(0xFF4DE0A5), Color(0x99E6C372), Color(0xFF4DE0A5))),
+                    start = Offset(4.dp.toPx(), cy),
+                    end = Offset(size.width - 4.dp.toPx(), cy),
+                    strokeWidth = 1.1.dp.toPx()
+                )
+                drawCircle(Color(0xFF5CF0B4), radius = 3.dp.toPx(), center = Offset(4.dp.toPx(), cy))
+                drawCircle(Color(0xFF5CF0B4), radius = 3.dp.toPx(), center = Offset(size.width - 4.dp.toPx(), cy))
+            }
+            if (statsLine.isNotBlank()) {
+                Text(
+                    text = statsLine,
+                    color = SakinaOrbitalColors.WarmCream.copy(alpha = 0.78f),
+                    fontSize = 11.5.sp,
+                    fontFamily = SakinaBodyFont,
+                    textAlign = TextAlign.Center
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .padding(top = 2.dp)
+                    .size(50.dp)
+                    .clip(CircleShape)
+                    .background(Color(0xCC041B17))
+                    .border(1.1.dp, SakinaLuxuryColors.SoftGoldGlow.copy(alpha = 0.85f), CircleShape)
+                    .clickable(onClick = onCtaClick),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = ctaLabel,
+                    color = SakinaLuxuryColors.SoftGoldGlow,
+                    fontSize = 10.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    fontFamily = SakinaBodyFont,
+                    textAlign = TextAlign.Center
+                )
+            }
+        }
+    }
+}
+
+/**
+ * بطاقة السجل المتناوب يميناً ويساراً بعمود ذهبي مزخرف ونجمة مثمنة (مستوحاة من 22800.jpg).
+ */
+@Composable
+fun SakinaStaggeredTimelineCard(
+    indexNumber: Int,
+    title: String,
+    badgeOne: String,
+    badgeTwo: String,
+    @androidx.annotation.DrawableRes iconRes: Int,
+    alignEnd: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(vertical = 3.dp),
+        horizontalArrangement = if (alignEnd) Arrangement.End else Arrangement.Start,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        if (!alignEnd) {
+            Box(
+                modifier = Modifier
+                    .size(30.dp)
+                    .clip(RoundedCornerShape(9.dp))
+                    .background(Color(0xFF06231D))
+                    .border(1.dp, SakinaLuxuryColors.ChampagneGold, RoundedCornerShape(9.dp)),
+                contentAlignment = Alignment.Center
+            ) {
+                Text("$indexNumber", color = SakinaLuxuryColors.SoftGoldGlow, fontSize = 11.5.sp, fontWeight = FontWeight.Bold, fontFamily = SakinaNumeralFont)
+            }
+            Spacer(modifier = Modifier.width(6.dp))
+        }
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth(0.82f)
+                .clip(RoundedCornerShape(16.dp))
+                .background(Brush.horizontalGradient(listOf(Color(0xEE06231D), Color(0xEE093129))))
+                .border(0.95.dp, SakinaLuxuryColors.ChampagneGold.copy(alpha = 0.65f), RoundedCornerShape(16.dp))
+                .clickable(onClick = onClick)
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            SakinaEmeraldGoldMedallion(drawableRes = iconRes, size = 34.dp)
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    text = title,
+                    color = SakinaLuxuryColors.SoftGoldGlow,
+                    fontSize = 13.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    fontFamily = SakinaHeadingFont,
+                    maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(Color(0x99041815))
+                            .border(0.65.dp, SakinaLuxuryColors.ChampagneGold.copy(alpha = 0.45f), RoundedCornerShape(10.dp))
+                            .padding(horizontal = 8.dp, vertical = 2.dp)
+                    ) {
+                        Text("✦ $badgeOne", color = SakinaOrbitalColors.WarmCream.copy(alpha = 0.85f), fontSize = 10.sp, fontFamily = SakinaBodyFont)
+                    }
+                    if (badgeTwo.isNotBlank()) {
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(Color(0x990D3D30))
+                                .border(0.65.dp, SakinaLuxuryColors.SoftGoldGlow.copy(alpha = 0.45f), RoundedCornerShape(10.dp))
+                                .padding(horizontal = 8.dp, vertical = 2.dp)
+                        ) {
+                            Text(badgeTwo, color = SakinaLuxuryColors.SoftGoldGlow, fontSize = 10.sp, fontFamily = SakinaBodyFont)
+                        }
+                    }
+                }
+            }
+        }
+
+        if (alignEnd) {
+            Spacer(modifier = Modifier.width(6.dp))
+            Box(
+                modifier = Modifier
+                    .size(30.dp)
+                    .clip(RoundedCornerShape(9.dp))
+                    .background(Color(0xFF06231D))
+                    .border(1.dp, SakinaLuxuryColors.ChampagneGold, RoundedCornerShape(9.dp)),
+                contentAlignment = Alignment.Center
+            ) {
+                Text("$indexNumber", color = SakinaLuxuryColors.SoftGoldGlow, fontSize = 11.5.sp, fontWeight = FontWeight.Bold, fontFamily = SakinaNumeralFont)
+            }
         }
     }
 }

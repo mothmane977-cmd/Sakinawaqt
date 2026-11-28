@@ -620,7 +620,7 @@ fun HomeScreen(ctx: Context, openAfterPrayer: Boolean = false) {
                                             modifier = Modifier
                                                 .align(AbsoluteAlignment.TopRight)
                                                 .statusBarsPadding()
-                                                .padding(end = 22.dp, top = 14.dp)
+                                                .padding(horizontal = 24.dp, vertical = 14.dp)
                                         )
 
                                         SakinaTactileGoldCoinButton(
@@ -635,7 +635,7 @@ fun HomeScreen(ctx: Context, openAfterPrayer: Boolean = false) {
                                             modifier = Modifier
                                                 .align(AbsoluteAlignment.TopLeft)
                                                 .statusBarsPadding()
-                                                .padding(start = 22.dp, top = 14.dp)
+                                                .padding(horizontal = 24.dp, vertical = 14.dp)
                                         ) {
                                             Text(
                                                 text = currentLang.code.uppercase(),

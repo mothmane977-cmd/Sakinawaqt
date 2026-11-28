@@ -487,18 +487,13 @@ fun SakinaAlarmScreen(ctx: Context, initialSection: Int = 0, onBackClick: () -> 
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
-            Slider(
+            SakinaGold3DSlider(
                 value = adhanVolume,
                 onValueChange = {
                     adhanVolume = it
                     sp.edit().putFloat("adhan_vol", it).apply()
                 },
-                colors = SliderDefaults.colors(
-                    thumbColor = theme.accentBright,
-                    activeTrackColor = theme.accentGold,
-                    inactiveTrackColor = Color(0x33FFFFFF)
-                ),
-                modifier = Modifier.height(32.dp)
+                modifier = Modifier.fillMaxWidth()
             )
             Row(
                 modifier = Modifier.fillMaxWidth(),
