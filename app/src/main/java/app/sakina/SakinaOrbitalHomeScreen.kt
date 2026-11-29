@@ -499,17 +499,12 @@ fun SakinaOrbitalHomeScreen(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(7.dp)
                                 ) {
-                                    Image(
-                                        painter = painterResource(id = alarmModeDrawableRes(activeNode.alarmMode)),
-                                        contentDescription = null,
-                                        contentScale = ContentScale.Fit,
-                                        modifier = Modifier
-                                            .size(30.dp)
-                                            .clip(CircleShape)
-                                            .clickable {
-                                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                                onCyclePrayerAlarmMode(activeNode.type)
-                                            }
+                                    SakinaGoldLinearAlarmIcon(
+                                        mode = activeNode.alarmMode,
+                                        onClick = {
+                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            onCyclePrayerAlarmMode(activeNode.type)
+                                        }
                                     )
                                     Text(
                                         text = activeNode.timeText,
@@ -624,18 +619,13 @@ fun SakinaOrbitalHomeScreen(
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(7.dp)
                                     ) {
-                                        Image(
-                                            painter = painterResource(id = alarmModeDrawableRes(node.alarmMode)),
-                                            contentDescription = null,
-                                            contentScale = ContentScale.Fit,
-                                            modifier = Modifier
-                                                .size(30.dp)
-                                                .clip(CircleShape)
-                                                .clickable {
-                                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                                    lastInteractionTick++
-                                                    onCyclePrayerAlarmMode(node.type)
-                                                }
+                                        SakinaGoldLinearAlarmIcon(
+                                            mode = node.alarmMode,
+                                            onClick = {
+                                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                lastInteractionTick++
+                                                onCyclePrayerAlarmMode(node.type)
+                                            }
                                         )
                                         Text(
                                             text = node.timeText,
@@ -1859,3 +1849,100 @@ private fun FivePrayersExpandedModal(
         }
     }
 }
+
+/**
+ * رمز خطّي رشيق من الذهب المتوهج لحالة تنبيه الصلاة (أذان / اهتزاز / صامت) — v81.
+ */
+@Composable
+private fun SakinaGoldLinearAlarmIcon(
+    mode: PrayerAlarmMode,
+    onClick: () -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .size(28.dp)
+            .clip(CircleShape)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Canvas(modifier = Modifier.size(20.dp)) {
+            val w = size.width
+            val h = size.height
+            val gold = if (mode == PrayerAlarmMode.SILENT) Color(0xAA9E8B63) else Color(0xFFF6DF9E)
+            val glow = if (mode == PrayerAlarmMode.SILENT) Color.Transparent else Color(0x44FFD978)
+            val stroke = 1.65.dp.toPx()
+
+            when (mode) {
+                PrayerAlarmMode.ADHAN -> {
+                    // مكبر صوت خطي مع موجتين ذهبيتين متوهجتين
+                    val body = Path().apply {
+                        moveTo(w * 0.14f, h * 0.38f)
+                        lineTo(w * 0.34f, h * 0.38f)
+                        lineTo(w * 0.56f, h * 0.18f)
+                        lineTo(w * 0.56f, h * 0.82f)
+                        lineTo(w * 0.34f, h * 0.62f)
+                        lineTo(w * 0.14f, h * 0.62f)
+                        close()
+                    }
+                    if (glow != Color.Transparent) {
+                        drawPath(body, color = glow, style = Stroke(width = stroke * 2.1f, cap = StrokeCap.Round))
+                    }
+                    drawPath(body, color = gold, style = Stroke(width = stroke, cap = StrokeCap.Round))
+                    // موجتان صوتيتان
+                    drawArc(
+                        color = gold,
+                        startAngle = -45f,
+                        sweepAngle = 90f,
+                        useCenter = false,
+                        topLeft = Offset(w * 0.50f, h * 0.28f),
+                        size = Size(w * 0.26f, h * 0.44f),
+                        style = Stroke(width = stroke, cap = StrokeCap.Round)
+                    )
+                    drawArc(
+                        color = gold.copy(alpha = 0.82f),
+                        startAngle = -50f,
+                        sweepAngle = 100f,
+                        useCenter = false,
+                        topLeft = Offset(w * 0.54f, h * 0.14f),
+                        size = Size(w * 0.40f, h * 0.72f),
+                        style = Stroke(width = stroke * 0.9f, cap = StrokeCap.Round)
+                    )
+                }
+                PrayerAlarmMode.NOTIFICATION -> {
+                    // جرس/اهتزاز ذهبي خطي رشيق
+                    val bell = Path().apply {
+                        moveTo(w * 0.26f, h * 0.70f)
+                        lineTo(w * 0.74f, h * 0.70f)
+                        lineTo(w * 0.68f, h * 0.56f)
+                        lineTo(w * 0.68f, h * 0.40f)
+                        quadraticBezierTo(w * 0.68f, h * 0.18f, w * 0.50f, h * 0.18f)
+                        quadraticBezierTo(w * 0.32f, h * 0.18f, w * 0.32f, h * 0.40f)
+                        lineTo(w * 0.32f, h * 0.56f)
+                        close()
+                    }
+                    drawPath(bell, color = glow, style = Stroke(width = stroke * 2f, cap = StrokeCap.Round))
+                    drawPath(bell, color = gold, style = Stroke(width = stroke, cap = StrokeCap.Round))
+                    drawLine(gold, Offset(w * 0.44f, h * 0.84f), Offset(w * 0.56f, h * 0.84f), strokeWidth = stroke, cap = StrokeCap.Round)
+                    // خطا اهتزاز جانبيان
+                    drawLine(gold.copy(alpha = 0.85f), Offset(w * 0.10f, h * 0.32f), Offset(w * 0.16f, h * 0.52f), strokeWidth = stroke * 0.85f, cap = StrokeCap.Round)
+                    drawLine(gold.copy(alpha = 0.85f), Offset(w * 0.90f, h * 0.32f), Offset(w * 0.84f, h * 0.52f), strokeWidth = stroke * 0.85f, cap = StrokeCap.Round)
+                }
+                PrayerAlarmMode.SILENT -> {
+                    // مكبر صوت مشطوب للصامت
+                    val body = Path().apply {
+                        moveTo(w * 0.16f, h * 0.38f)
+                        lineTo(w * 0.36f, h * 0.38f)
+                        lineTo(w * 0.58f, h * 0.18f)
+                        lineTo(w * 0.58f, h * 0.82f)
+                        lineTo(w * 0.36f, h * 0.62f)
+                        lineTo(w * 0.16f, h * 0.62f)
+                        close()
+                    }
+                    drawPath(body, color = gold, style = Stroke(width = stroke, cap = StrokeCap.Round))
+                    drawLine(Color(0xFFE58A7E), Offset(w * 0.18f, h * 0.16f), Offset(w * 0.84f, h * 0.84f), strokeWidth = stroke * 1.05f, cap = StrokeCap.Round)
+                }
+            }
+        }
+    }
+}
+

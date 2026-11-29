@@ -159,7 +159,16 @@ fun SakinaPageTafsirContent(
                     Text("👁", fontSize = 12.sp, modifier = Modifier.clickable { hideAyahs = !hideAyahs }.padding(3.dp))
                     Text("A-", color = SakinaLuxuryColors.SoftGoldGlow, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable { fontSp = (fontSp - 1).coerceAtLeast(12) }.padding(2.dp))
                     Text("A+", color = SakinaLuxuryColors.SoftGoldGlow, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable { fontSp = (fontSp + 1).coerceAtMost(24) }.padding(2.dp))
-                    Text("⬇", color = SakinaLuxuryColors.EmeraldGlow, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable { showPacksManager = true }.padding(3.dp))
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(9.dp))
+                            .background(Color(0xFF0E4B3B))
+                            .border(0.75.dp, SakinaLuxuryColors.EmeraldGlow.copy(alpha = 0.75f), RoundedCornerShape(9.dp))
+                            .clickable { showPacksManager = true }
+                            .padding(horizontal = 7.dp, vertical = 3.dp)
+                    ) {
+                        Text("⬇ تحميل أوفلاين", color = SakinaLuxuryColors.EmeraldGlow, fontSize = 9.5.sp, fontWeight = FontWeight.Bold, fontFamily = bodyFontFamily)
+                    }
                 }
             }
 

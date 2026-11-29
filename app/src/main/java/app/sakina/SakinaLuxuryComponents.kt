@@ -1,4 +1,8 @@
 package app.sakina
+import androidx.compose.foundation.layout.absoluteOffset
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.text.style.TextAlign
@@ -1147,17 +1151,21 @@ fun SakinaHelpBadge(
     var open by remember { mutableStateOf(false) }
     Box(
         modifier = modifier
-            .size(19.dp)
+            .size(24.dp)
             .clip(CircleShape)
-            .background(Color(0xCC06241F))
-            .border(0.85.dp, SakinaLuxuryColors.ChampagneGold.copy(alpha = 0.78f), CircleShape)
+            .background(
+                Brush.radialGradient(
+                    listOf(Color(0xFF0E4B3B), Color(0xFF051C18))
+                )
+            )
+            .border(1.25.dp, SakinaLuxuryColors.SoftGoldGlow, CircleShape)
             .clickable { open = true },
         contentAlignment = Alignment.Center
     ) {
         Text(
             text = "?",
-            color = SakinaLuxuryColors.SoftGoldGlow,
-            fontSize = 11.sp,
+            color = Color(0xFFFFF6D6),
+            fontSize = 13.5.sp,
             fontWeight = FontWeight.ExtraBold,
             fontFamily = SakinaNumeralFont
         )
@@ -1199,3 +1207,89 @@ fun SakinaHelpBadge(
         )
     }
 }
+
+/**
+ * شريط تمرير ذهبي مدبّب الأطراف مع جوهرة ماسية ثلاثية الأبعاد (v81 — مطابق للقطة 22886.webp / 22888.webp).
+ * يدعم السحب والنقر المباشر مع إظهار المسار الزمردي الغائر للجزء غير الممتلئ عند تفعيل recessedUnfilled.
+ */
+@Composable
+fun SakinaDiamondGoldSlider(
+    value: Float,
+    onValueChange: (Float) -> Unit,
+    modifier: Modifier = Modifier,
+    recessedUnfilled: Boolean = false
+) {
+    val clamped = value.coerceIn(0f, 1f)
+    BoxWithConstraints(
+        modifier = modifier
+            .height(32.dp)
+            .pointerInput(Unit) {
+                detectTapGestures { offset ->
+                    val frac = (offset.x / size.width.toFloat()).coerceIn(0f, 1f)
+                    onValueChange(frac)
+                }
+            }
+            .pointerInput(Unit) {
+                detectHorizontalDragGestures { change, _ ->
+                    change.consume()
+                    val frac = (change.position.x / size.width.toFloat()).coerceIn(0f, 1f)
+                    onValueChange(frac)
+                }
+            },
+        contentAlignment = Alignment.CenterStart
+    ) {
+        val thumbSize = 28.dp
+        val trackHeight = 16.dp
+        val usableWidth = (maxWidth - thumbSize).coerceAtLeast(1.dp)
+        val thumbOffsetX = usableWidth * clamped
+
+        if (recessedUnfilled) {
+            // مسار زمردي غائر للجزء غير الممتلئ (مطابق لشريط الصوت السفلي في 22886.webp)
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 4.dp)
+                    .height(10.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(Color(0xCC041B17))
+                    .border(0.75.dp, Color(0x66D4AF37), RoundedCornerShape(50))
+            )
+            // الشريط الذهبي المدبّب مقصوصاً بدقة حتى موضع الجوهرة الماسية
+            Image(
+                painter = painterResource(id = R.drawable.bg_player_slider_track_gold_3d),
+                contentDescription = null,
+                contentScale = ContentScale.FillBounds,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(trackHeight)
+                    .drawWithContent {
+                        val splitX = (thumbOffsetX + thumbSize / 2f).toPx().coerceIn(0f, size.width)
+                        clipRect(left = 0f, top = 0f, right = splitX, bottom = size.height) {
+                            this@drawWithContent.drawContent()
+                        }
+                    }
+            )
+        } else {
+            // الشريط الذهبي المدبّب الكامل المتوهّج (مطابق لشريط التقدم العلوي في 22886.webp)
+            Image(
+                painter = painterResource(id = R.drawable.bg_player_slider_track_gold_3d),
+                contentDescription = null,
+                contentScale = ContentScale.FillBounds,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(trackHeight)
+            )
+        }
+
+        // الجوهرة الماسية بإطارها الذهبي ثلاثي الأبعاد
+        Image(
+            painter = painterResource(id = R.drawable.ic_player_slider_thumb_diamond_3d),
+            contentDescription = null,
+            contentScale = ContentScale.Fit,
+            modifier = Modifier
+                .absoluteOffset(x = thumbOffsetX, y = 0.dp)
+                .size(thumbSize)
+        )
+    }
+}
+
