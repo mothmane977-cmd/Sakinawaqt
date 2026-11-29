@@ -2857,9 +2857,7 @@ private fun QuranMushafReaderContent(
                                         .clickable {
                                             val nSp = readerCtx.getSharedPreferences("nurqunoot_notes_v63", Context.MODE_PRIVATE)
                                             val oldN = nSp.getString("personal_tadabbur_note", "") ?: ""
-                                            val appendedN = (if (oldN.isNotBlank()) "$oldN
-
-" else "") + "[${state.currentReaderSurah} · آية $ayahNum]: $ayahText"
+                                            val appendedN = (if (oldN.isNotBlank()) "$oldN\n\n" else "") + "[${state.currentReaderSurah} · آية $ayahNum]: $ayahText"
                                             nSp.edit().putString("personal_tadabbur_note", appendedN).apply()
                                             bookmarkToastText = "✓ حُفظت الآية في ملاحظاتي"
                                             showLongPressDialog = false
