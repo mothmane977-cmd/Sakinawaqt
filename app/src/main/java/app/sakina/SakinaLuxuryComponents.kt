@@ -1,4 +1,7 @@
 package app.sakina
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.ui.graphics.drawscope.clipRect
@@ -1220,6 +1223,8 @@ fun SakinaDiamondGoldSlider(
     recessedUnfilled: Boolean = false
 ) {
     val clamped = value.coerceIn(0f, 1f)
+    // v82: تثبيت الاتجاه LTR داخلياً لمنع انفصال الكرة الماسية أو خروجها عن المسار في الواجهة العربية RTL
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
     BoxWithConstraints(
         modifier = modifier
             .height(32.dp)
@@ -1290,6 +1295,7 @@ fun SakinaDiamondGoldSlider(
                 .absoluteOffset(x = thumbOffsetX, y = 0.dp)
                 .size(thumbSize)
         )
+    }
     }
 }
 

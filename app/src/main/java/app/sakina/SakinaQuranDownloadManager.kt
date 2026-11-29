@@ -297,6 +297,15 @@ object SakinaQuranDownloadManager {
         }
     }
 
+    /** v82: إرجاع جميع القراء (23 قارئاً) مع ترتيب قراء الرواية النشطة أولاً */
+    fun allReciters(context: Context, preferredRiwaya: QuranRiwaya): List<QuranReciter> {
+        ensureCatalog(context)
+        val merged = linkedMapOf<String, QuranReciter>()
+        for (r in catalogReciters) merged[r.id] = r
+        for (r in defaultReciters()) if (!merged.containsKey(r.id)) merged[r.id] = r
+        return merged.values.sortedByDescending { it.riwaya == preferredRiwaya }
+    }
+
     fun getSelectedReciter(context: Context, riwaya: QuranRiwaya): QuranReciter {
         val list = recitersForRiwaya(context, riwaya)
         val sp = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)

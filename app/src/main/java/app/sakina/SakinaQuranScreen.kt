@@ -1,4 +1,11 @@
 package app.sakina
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.Image
 
 import android.content.Context
 import androidx.activity.compose.BackHandler
@@ -575,22 +582,22 @@ fun SakinaQuranScreen(ctx: Context, modifier: Modifier = Modifier, onReaderActiv
     }
 
     if (showReciterDialog) {
-        val reciters = remember(riwaya) { SakinaQuranDownloadManager.recitersForRiwaya(ctx, riwaya) }
+        val reciters = remember(riwaya) { SakinaQuranDownloadManager.allReciters(ctx, riwaya) }
         AlertDialog(
             onDismissRequest = { showReciterDialog = false },
-            containerColor = theme.bgCard,
+            containerColor = Color(0xFF061E1B),
             title = {
                 Text(
-                    text = if (isArOrUr) "اختر القارئ (${if (riwaya == QuranRiwaya.WARSH) "ورش" else "حفص"})" else "Select Reciter",
+                    text = if (isArOrUr) "اختر القارئ (${reciters.size} قارئاً)" else "Select Reciter (${reciters.size})",
                     fontFamily = SakinaHeadingFont,
-                    color = theme.accentBright
+                    color = SakinaLuxuryColors.SoftGoldGlow
                 )
             },
             text = {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(max = 380.dp)
+                        .heightIn(max = 420.dp)
                         .verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
@@ -600,24 +607,51 @@ fun SakinaQuranScreen(ctx: Context, modifier: Modifier = Modifier, onReaderActiv
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(if (isSel) Color(0x2AD4AF37) else Color(0x12FFFFFF))
-                                .border(if (isSel) 1.dp else 0.5.dp, if (isSel) Color(0xFFD4AF37) else Color(0x22FFFFFF), RoundedCornerShape(12.dp))
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(if (isSel) Color(0x38D4AF37) else Color(0xCC041513))
+                                .border(if (isSel) 1.2.dp else 0.65.dp, if (isSel) Color(0xFFF3DFA2) else Color(0x44D4AF37), RoundedCornerShape(14.dp))
                                 .clickable {
+                                    if (rec.riwaya != riwaya) {
+                                        riwaya = rec.riwaya
+                                        sp.edit().putString("quran_riwaya", riwaya.name).apply()
+                                    }
                                     SakinaQuranDownloadManager.setSelectedReciter(ctx, rec)
                                     showReciterDialog = false
                                 }
-                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                                .padding(horizontal = 10.dp, vertical = 8.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(
-                                text = rec.displayName(lang),
-                                fontFamily = SakinaBodyFont,
-                                fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium,
-                                fontSize = 13.5.sp,
-                                color = if (isSel) Color(0xFFF3DFA2) else SakinaBrandColors.LuminousIvory
-                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Image(
+                                    painter = painterResource(id = SakinaQuranDownloadManager.reciterPortraitRes(rec.id)),
+                                    contentDescription = rec.displayName(lang),
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier
+                                        .size(38.dp)
+                                        .clip(CircleShape)
+                                        .border(1.dp, SakinaLuxuryColors.ChampagneGold.copy(alpha = 0.8f), CircleShape)
+                                )
+                                Spacer(modifier = Modifier.width(10.dp))
+                                Column {
+                                    Text(
+                                        text = rec.displayName(lang),
+                                        fontFamily = SakinaBodyFont,
+                                        fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium,
+                                        fontSize = 13.sp,
+                                        color = if (isSel) Color(0xFFF3DFA2) else SakinaBrandColors.LuminousIvory
+                                    )
+                                    Text(
+                                        text = if (rec.riwaya == QuranRiwaya.WARSH) "ورش عن نافع" else "حفص عن عاصم",
+                                        fontFamily = SakinaBodyFont,
+                                        fontSize = 10.sp,
+                                        color = SakinaLuxuryColors.EmeraldGlow.copy(alpha = 0.82f)
+                                    )
+                                }
+                            }
                             Text(
                                 text = if (readyHere) (if (isArOrUr) "أوفلاين ✓" else "Offline ✓") else "☁",
                                 fontFamily = SakinaBodyFont,

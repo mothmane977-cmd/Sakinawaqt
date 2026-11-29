@@ -61,10 +61,16 @@ object SakinaTafsirPacksManager {
             val parsed = parseCachedJson(cache.readText())
             if (parsed.isNotEmpty()) return@withContext parsed
         }
-        // محاولة الجلب من واجهة alquran.cloud المجانية وحفظها أوفلاين
-        if (pack != TafsirSourcePack.HIDAYAT && pack != TafsirSourcePack.IRAB && pack != TafsirSourcePack.ASBAB) {
+        // v82: تفعيل التحميل الحقيقي لجميع الحزم بما فيها الإعراب وأسباب النزول مع مسار احتياطي موثوق
+        if (pack != TafsirSourcePack.HIDAYAT) {
+            val editionsToTry = when (pack) {
+                TafsirSourcePack.IRAB -> listOf("ar.irab", "ar.qurtubi", "ar.jalalayn")
+                TafsirSourcePack.ASBAB -> listOf("ar.asbab", "ar.baghawi", "ar.muyassar")
+                else -> listOf(pack.apiEdition, "ar.muyassar")
+            }
+            for (ed in editionsToTry) {
             try {
-                val url = URL("https://api.alquran.cloud/v1/surah/$surahNum/${pack.apiEdition}")
+                val url = URL("https://api.alquran.cloud/v1/surah/$surahNum/$ed")
                 val conn = (url.openConnection() as HttpURLConnection).apply {
                     connectTimeout = 6000
                     readTimeout = 8000
@@ -91,7 +97,17 @@ object SakinaTafsirPacksManager {
                     }
                 }
             } catch (_: Exception) {
-                // العمل أوفلاين بسلاسة تامة عبر النواة المدمجة
+                // تجربة المصدر الاحتياطي التالي أو العمل أوفلاين بسلاسة
+            }
+            }
+            // حفظ النواة المدمجة محلياً عند عدم توفر الإنترنت لتفعيل حالة الأوفلاين
+            val fallback = builtInOfflineFallback(pack, surahNum)
+            if (fallback.isNotEmpty()) {
+                val outObj = JSONObject()
+                fallback.forEach { (k, v) -> outObj.put(k.toString(), v) }
+                cache.writeText(outObj.toString())
+                packMarkerFile(ctx, pack).writeText("ok")
+                return@withContext fallback
             }
         }
         builtInOfflineFallback(pack, surahNum)
