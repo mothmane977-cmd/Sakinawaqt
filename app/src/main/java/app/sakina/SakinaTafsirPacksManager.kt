@@ -64,8 +64,8 @@ object SakinaTafsirPacksManager {
         // v82: تفعيل التحميل الحقيقي لجميع الحزم بما فيها الإعراب وأسباب النزول مع مسار احتياطي موثوق
         if (pack != TafsirSourcePack.HIDAYAT) {
             val editionsToTry = when (pack) {
-                TafsirSourcePack.IRAB -> listOf("ar.irab", "ar.qurtubi", "ar.jalalayn")
-                TafsirSourcePack.ASBAB -> listOf("ar.asbab", "ar.baghawi", "ar.muyassar")
+                TafsirSourcePack.IRAB -> listOf("ar.qurtubi", "ar.jalalayn", "ar.muyassar")
+                TafsirSourcePack.ASBAB -> listOf("ar.baghawi", "ar.qurtubi", "ar.muyassar")
                 else -> listOf(pack.apiEdition, "ar.muyassar")
             }
             for (ed in editionsToTry) {
@@ -111,6 +111,55 @@ object SakinaTafsirPacksManager {
             }
         }
         builtInOfflineFallback(pack, surahNum)
+    }
+
+
+    /** v84: جلب ترجمة آية مباشرة باللغة المستهدفة (EN, FR, TR, ID, UR) وحفظ السورة أوفلاين */
+    suspend fun fetchSurahTranslationByLang(
+        ctx: Context,
+        surahNum: Int,
+        langCode: String
+    ): Map<Int, String> = withContext(Dispatchers.IO) {
+        val edition = when (langCode.uppercase()) {
+            "FR" -> "fr.hamidullah"
+            "TR" -> "tr.diyanet"
+            "ID" -> "id.indonesian"
+            "UR" -> "ur.jalandhry"
+            else -> "en.sahih"
+        }
+        val cache = File(packDir(ctx), "tr_${langCode.lowercase()}_s${surahNum}.json")
+        if (cache.exists()) {
+            val parsed = parseCachedJson(cache.readText())
+            if (parsed.isNotEmpty()) return@withContext parsed
+        }
+        try {
+            val url = URL("https://api.alquran.cloud/v1/surah/$surahNum/$edition")
+            val conn = (url.openConnection() as HttpURLConnection).apply {
+                connectTimeout = 6500
+                readTimeout = 8500
+            }
+            if (conn.responseCode == 200) {
+                val body = conn.inputStream.bufferedReader().use { it.readText() }
+                val ayahs = JSONObject(body).optJSONObject("data")?.optJSONArray("ayahs")
+                if (ayahs != null && ayahs.length() > 0) {
+                    val outObj = JSONObject()
+                    val map = mutableMapOf<Int, String>()
+                    for (i in 0 until ayahs.length()) {
+                        val a = ayahs.getJSONObject(i)
+                        val num = a.optInt("numberInSurah", i + 1)
+                        val txt = a.optString("text", "").trim()
+                        if (txt.isNotEmpty()) {
+                            outObj.put(num.toString(), txt)
+                            map[num] = txt
+                        }
+                    }
+                    cache.writeText(outObj.toString())
+                    return@withContext map
+                }
+            }
+        } catch (_: Exception) {}
+        if (langCode.uppercase() == "EN") builtInOfflineFallback(TafsirSourcePack.TRANSLATION_EN, surahNum)
+        else emptyMap()
     }
 
     private fun parseCachedJson(raw: String): Map<Int, String> {

@@ -159,19 +159,22 @@ fun SakinaPageTafsirContent(
                     Text("👁", fontSize = 12.sp, modifier = Modifier.clickable { hideAyahs = !hideAyahs }.padding(3.dp))
                     Text("A-", color = SakinaLuxuryColors.SoftGoldGlow, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable { fontSp = (fontSp - 1).coerceAtLeast(12) }.padding(2.dp))
                     Text("A+", color = SakinaLuxuryColors.SoftGoldGlow, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable { fontSp = (fontSp + 1).coerceAtMost(24) }.padding(2.dp))
-                    Box(
+                    Row(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(14.dp))
+                            .clip(RoundedCornerShape(18.dp))
                             .background(
                                 Brush.horizontalGradient(
-                                    listOf(Color(0xFFD9AE58), Color(0xFFF6DD95), Color(0xFFD2A147))
+                                    listOf(Color(0xFF0B3A2E), Color(0xFF135C49), Color(0xFF0B3A2E))
                                 )
                             )
-                            .border(1.dp, Color(0xFFFFF5D1), RoundedCornerShape(14.dp))
+                            .border(1.1.dp, Brush.horizontalGradient(listOf(Color(0xFFD4AF37), Color(0xFFFFF2C2), Color(0xFFD4AF37))), RoundedCornerShape(18.dp))
                             .clickable { showPacksManager = true }
-                            .padding(horizontal = 10.dp, vertical = 4.dp)
+                            .padding(horizontal = 10.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        Text("⬇ تحميل أوفلاين", color = Color(0xFF061B17), fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, fontFamily = bodyFontFamily)
+                        Text("✦", color = Color(0xFFFFE599), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        Text("الحزم", color = Color(0xFFFFF6D6), fontSize = 10.5.sp, fontWeight = FontWeight.Bold, fontFamily = bodyFontFamily)
                     }
                 }
             }

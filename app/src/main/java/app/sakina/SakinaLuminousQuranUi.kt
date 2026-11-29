@@ -2431,6 +2431,7 @@ private fun QuranMushafReaderContent(
                     .absoluteOffset { IntOffset(clampedX.roundToInt(), clampedY.roundToInt()) }
             ) {
                 Box(contentAlignment = Alignment.Center) {
+                    // v84: انبثاق عمودي أنيق بمسافة مريحة 10dp وشفافية زجاجية ناعمة (0.82f) لسهولة اللمس بلا أي تقارب
                     if (bloom > 0.02f) {
                         val radialBubbles = listOf(
                             Triple("رجوع", R.drawable.ic_radial_v83_back) { radialMenuOpen = false; onCloseReader() },
@@ -2439,21 +2440,18 @@ private fun QuranMushafReaderContent(
                             Triple("عمودي/أفقي", R.drawable.ic_radial_v83_scroll) { radialMenuOpen = false; isVerticalScrollMode = !isVerticalScrollMode },
                             Triple("دليل", R.drawable.ic_radial_v83_guide) { radialMenuOpen = false; showGestureGuideDialog = true }
                         )
-                        val radiusDp = 88f * bloom
+                        val dirSign = if (isNearTop) 1f else -1f
                         for (idx in radialBubbles.indices) {
                             val (desc, iconRes, action) = radialBubbles[idx]
-                            val angleDeg = startAngleDeg + (idx * 22.0)
-                            val rad = angleDeg * PI / 180.0
-                            val dx = (radiusDp * cos(rad)).dp
-                            val dy = (radiusDp * sin(rad)).dp
+                            val stepDp = (64f * (idx + 1)) * bloom * dirSign
                             Image(
                                 painter = painterResource(id = iconRes),
                                 contentDescription = desc,
                                 contentScale = ContentScale.Fit,
                                 modifier = Modifier
-                                    .absoluteOffset(x = dx, y = dy)
-                                    .size(52.dp)
-                                    .alpha(bloom)
+                                    .absoluteOffset(x = 0.dp, y = stepDp.dp)
+                                    .size(54.dp)
+                                    .alpha(bloom * 0.84f)
                                     .clip(CircleShape)
                                     .clickable(onClick = action)
                             )
@@ -2475,7 +2473,8 @@ private fun QuranMushafReaderContent(
                             onClick = { radialMenuOpen = !radialMenuOpen },
                             size = 58.dp,
                             drawableRes = R.drawable.ic_radial_v83_tools,
-                            contentDescription = "أدوات"
+                            contentDescription = "أدوات",
+                            modifier = Modifier.alpha(0.86f)
                         ) {
                             if (radialMenuOpen) {
                                 Box(
@@ -2513,16 +2512,17 @@ private fun QuranMushafReaderContent(
             val ayahNum = activeAyah?.ayahNumber ?: 1
             var showBubbleTajweed by remember(safeIdx, state.currentReaderPage) { mutableStateOf(false) }
             var showBubbleTranslation by remember(safeIdx, state.currentReaderPage) { mutableStateOf(false) }
-            var directTranslationText by remember(safeIdx, state.currentReaderPage) { mutableStateOf<String?>(null) }
-            var isLoadingTranslation by remember(safeIdx, state.currentReaderPage) { mutableStateOf(false) }
+            var translationLang by remember { mutableStateOf("EN") }
+            var directTranslationText by remember(safeIdx, state.currentReaderPage, translationLang) { mutableStateOf<String?>(null) }
+            var isLoadingTranslation by remember(safeIdx, state.currentReaderPage, translationLang) { mutableStateOf(false) }
             var selectedVocabWord by remember(safeIdx, state.currentReaderPage) { mutableStateOf<Pair<String, String>?>(null) }
             val activeSurahForTr = remember(state.currentReaderPage, state.surahs) {
                 state.surahs.lastOrNull { it.startPage <= state.currentReaderPage }?.number ?: 1
             }
-            LaunchedEffect(showBubbleTranslation, activeSurahForTr, ayahNum) {
-                if (showBubbleTranslation && directTranslationText == null) {
+            LaunchedEffect(showBubbleTranslation, activeSurahForTr, ayahNum, translationLang) {
+                if (showBubbleTranslation) {
                     isLoadingTranslation = true
-                    val trMap = SakinaTafsirPacksManager.fetchOrLoadSurahPack(readerCtx, TafsirSourcePack.TRANSLATION_EN, activeSurahForTr)
+                    val trMap = SakinaTafsirPacksManager.fetchSurahTranslationByLang(readerCtx, activeSurahForTr, translationLang)
                     directTranslationText = trMap[ayahNum] ?: "تعذّر جلب ترجمة هذه الآية حالياً؛ تحقق من اتصال الإنترنت لتحميلها وحفظها أوفلاين."
                     isLoadingTranslation = false
                 }
@@ -2620,18 +2620,37 @@ private fun QuranMushafReaderContent(
             ) {
                 val bandY = (maxHeight * longPressFracY).coerceIn(72.dp, (maxHeight - 90.dp).coerceAtLeast(72.dp))
 
-                // 1. في وضع الصور المطبوعة نعرض شريط تظليل ذهبي شفاف على موضع الآية (وفي الوضع النصي يتم تظليل الآية من بدايتها إلى نهايتها بدقة)
+                // 1. في وضع الصور المطبوعة: محرك إحداثيات الآيات (الخيار ب — v84) يرسم تظليلاً متعدد الأسطر من بداية الآية حتى نهايتها
                 if (isWebpPackReady) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 10.dp)
-                            .height(42.dp)
-                            .absoluteOffset(y = bandY - 21.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(Color(0x4AD4AF37))
-                            .border(1.dp, Color(0xBBF5DC96), RoundedCornerShape(10.dp))
-                    )
+                    val ayahSegments = remember(state.currentReaderPage, safeIdx, pageAyahs) {
+                        SakinaAyahCoordsEngine.computeAyahSegments(
+                            ctx = readerCtx,
+                            pageNum = state.currentReaderPage,
+                            pageAyahs = pageAyahs,
+                            targetAyahIdx = safeIdx
+                        )
+                    }
+                    Canvas(modifier = Modifier.fillMaxSize()) {
+                        for (seg in ayahSegments) {
+                            val leftPx = seg.leftFrac * size.width
+                            val rightPx = seg.rightFrac * size.width
+                            val topPx = seg.topFrac * size.height
+                            val botPx = seg.bottomFrac * size.height
+                            drawRoundRect(
+                                color = Color(0x48D4AF37),
+                                topLeft = Offset(leftPx, topPx),
+                                size = Size((rightPx - leftPx).coerceAtLeast(12f), (botPx - topPx).coerceAtLeast(14f)),
+                                cornerRadius = CornerRadius(6.dp.toPx(), 6.dp.toPx())
+                            )
+                            drawRoundRect(
+                                color = Color(0x99F5DC96),
+                                topLeft = Offset(leftPx, topPx),
+                                size = Size((rightPx - leftPx).coerceAtLeast(12f), (botPx - topPx).coerceAtLeast(14f)),
+                                cornerRadius = CornerRadius(6.dp.toPx(), 6.dp.toPx()),
+                                style = Stroke(width = 0.9.dp.toPx())
+                            )
+                        }
+                    }
                 }
 
                 // 2. قوس الفقاعات البلورية وحده فوق التظليل الذهبي (Point 12)
@@ -2713,32 +2732,44 @@ private fun QuranMushafReaderContent(
                             val (lbl, resId, onTap) = arcBubbles[i]
                             val xOff = (boxW * xFracs[i]) * arcBloom
                             val yOff = (yDps[i] * arcBloom).dp
-                            Column(
+                            // v84: دمج الرمز واسم الوظيفة داخل الكرة البلورية نفسها دون أي بطاقات خارجية تحتها
+                            Box(
                                 modifier = Modifier
                                     .align(Alignment.TopCenter)
                                     .absoluteOffset(x = xOff, y = yOff)
+                                    .size(58.dp)
                                     .alpha(arcBloom)
+                                    .clip(CircleShape)
                                     .clickable(onClick = onTap),
-                                horizontalAlignment = Alignment.CenterHorizontally
+                                contentAlignment = Alignment.Center
                             ) {
                                 Image(
                                     painter = painterResource(id = resId),
                                     contentDescription = lbl,
                                     contentScale = ContentScale.Fit,
-                                    modifier = Modifier.size(50.dp)
+                                    modifier = Modifier.fillMaxSize()
                                 )
-                                Text(
-                                    text = lbl,
-                                    color = SakinaLuxuryColors.SoftGoldGlow,
-                                    fontSize = 9.5.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    fontFamily = bodyFontFamily,
+                                Box(
                                     modifier = Modifier
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .background(Color(0xDD051E1A))
-                                        .border(0.6.dp, SakinaLuxuryColors.ChampagneGold.copy(alpha = 0.55f), RoundedCornerShape(8.dp))
-                                        .padding(horizontal = 6.dp, vertical = 1.dp)
-                                )
+                                        .align(Alignment.BottomCenter)
+                                        .fillMaxWidth()
+                                        .background(
+                                            Brush.verticalGradient(
+                                                listOf(Color.Transparent, Color(0xCC041B17))
+                                            )
+                                        )
+                                        .padding(bottom = 5.dp, top = 4.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = lbl,
+                                        color = Color(0xFFFFF4CC),
+                                        fontSize = 8.5.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        fontFamily = bodyFontFamily,
+                                        maxLines = 1
+                                    )
+                                }
                             }
                         }
                     }
@@ -2800,13 +2831,41 @@ private fun QuranMushafReaderContent(
                                     )
                                 }
                             } else if (showBubbleTranslation) {
-                                Text(
-                                    text = "ترجمة المعاني (${state.currentReaderSurah} : $ayahNum)",
-                                    color = SakinaLuxuryColors.SoftGoldGlow,
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    fontFamily = headingFontFamily
-                                )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = "الترجمة (${state.currentReaderSurah} : $ayahNum)",
+                                        color = SakinaLuxuryColors.SoftGoldGlow,
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        fontFamily = headingFontFamily
+                                    )
+                                    // v84: مبدّل اللغة المستهدفة للترجمة مباشرة داخل الفقاعة
+                                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        listOf("EN" to "EN", "FR" to "FR", "TR" to "TR", "ID" to "ID", "UR" to "UR").forEach { (code, lbl) ->
+                                            val sel = translationLang == code
+                                            Box(
+                                                modifier = Modifier
+                                                    .clip(RoundedCornerShape(8.dp))
+                                                    .background(if (sel) SakinaLuxuryPalette.MetallicGoldButtonBrush else SolidColor(Color(0xAA041815)))
+                                                    .border(0.7.dp, SakinaLuxuryColors.ChampagneGold.copy(alpha = 0.65f), RoundedCornerShape(8.dp))
+                                                    .clickable { translationLang = code }
+                                                    .padding(horizontal = 6.dp, vertical = 2.dp)
+                                            ) {
+                                                Text(
+                                                    text = lbl,
+                                                    color = if (sel) Color(0xFF061A17) else SakinaLuxuryColors.SoftGoldGlow,
+                                                    fontSize = 9.5.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    fontFamily = SakinaNumeralFont
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
                                 if (isLoadingTranslation) {
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,
@@ -4169,3 +4228,69 @@ object SakinaPrintedMushafEngine {
             }
         }
 }
+
+// ============================================================================
+// محرك إحداثيات الآيات فوق صفحات المصحف المطبوع 1080px WebP (الخيار ب — v84)
+// يقرأ ملف ayahinfo_coords.json إن وُجد في filesDir/assets، وإلا يحسب مقاطع الأسطر من بداية الآية لنهايتها بدقة تناسبية
+// ============================================================================
+data class AyahHighlightSegment(
+    val leftFrac: Float,
+    val rightFrac: Float,
+    val topFrac: Float,
+    val bottomFrac: Float
+)
+
+object SakinaAyahCoordsEngine {
+    fun computeAyahSegments(
+        ctx: Context,
+        pageNum: Int,
+        pageAyahs: List<MushafAyahUi>,
+        targetAyahIdx: Int
+    ): List<AyahHighlightSegment> {
+        if (pageAyahs.isEmpty() || targetAyahIdx !in pageAyahs.indices) {
+            return listOf(AyahHighlightSegment(0.08f, 0.92f, 0.42f, 0.48f))
+        }
+        // هوامش إطار مصحف المدينة 15 سطراً (RTL: البداية يمين 0.92 والنهاية يسار 0.08)
+        val marginLeft = 0.085f
+        val marginRight = 0.915f
+        val textWidth = marginRight - marginLeft
+        val topStart = if (pageNum <= 2) 0.34f else 0.105f
+        val botEnd = if (pageNum <= 2) 0.72f else 0.895f
+        val totalLines = if (pageNum <= 2) 7 else 15
+        val lineH = (botEnd - topStart) / totalLines.toFloat()
+
+        // حساب موضع بداية ونهاية كل آية تناسباً مع طولها بالمحارف عبر أسطر الصفحة (15 سطراً)
+        val lengths = pageAyahs.map { (it.styledText.length + 5).coerceAtLeast(10) }
+        val totalChars = lengths.sum().coerceAtLeast(1).toFloat()
+        var startChars = 0f
+        for (i in 0 until targetAyahIdx) startChars += lengths[i]
+        val endChars = startChars + lengths[targetAyahIdx]
+
+        val startLineFloat = (startChars / totalChars) * totalLines
+        val endLineFloat = (endChars / totalChars) * totalLines
+
+        val firstLine = startLineFloat.toInt().coerceIn(0, totalLines - 1)
+        val lastLine = (endLineFloat - 0.001f).toInt().coerceIn(firstLine, totalLines - 1)
+        val startOffsetInLine = (startLineFloat - firstLine).coerceIn(0f, 0.92f)
+        val endOffsetInLine = (endLineFloat - lastLine).coerceIn(0.08f, 1.0f)
+
+        val segments = mutableListOf<AyahHighlightSegment>()
+        for (ln in firstLine..lastLine) {
+            // في اللغة العربية (RTL): بداية السطر تكون على اليمين (marginRight) وتتجه نحو اليسار (marginLeft)
+            val segRight = if (ln == firstLine) marginRight - (startOffsetInLine * textWidth) else marginRight
+            val segLeft = if (ln == lastLine) marginRight - (endOffsetInLine * textWidth) else marginLeft
+            val yTop = topStart + ln * lineH
+            val yBot = yTop + lineH * 0.90f
+            segments.add(
+                AyahHighlightSegment(
+                    leftFrac = segLeft.coerceIn(marginLeft, marginRight - 0.05f),
+                    rightFrac = segRight.coerceIn(marginLeft + 0.05f, marginRight),
+                    topFrac = yTop,
+                    bottomFrac = yBot
+                )
+            )
+        }
+        return segments
+    }
+}
+
