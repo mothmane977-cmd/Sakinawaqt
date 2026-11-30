@@ -1148,7 +1148,7 @@ private fun QuranIndexPortalContent(
                         SurahIndexRow(
                             surah = surah,
                             strings = strings,
-                            headingFontFamily = ornateCalligraphyFont,
+                            headingFontFamily = headingFontFamily,
                             bodyFontFamily = bodyFontFamily,
                             isPinned = surah.number in pinnedSet,
                             hasBookmark = surah.startPage in bookmarkedPages,
@@ -2350,7 +2350,7 @@ private fun QuranMushafReaderContent(
                             },
                             ornateTheme = ornateTheme,
                             surahStartName = state.surahs.firstOrNull { it.startPage == pageIndex + 1 }?.arabicName,
-                            headingFontFamily = headingFontFamily,
+                            headingFontFamily = ornateCalligraphyFont,
                             modifier = Modifier.height((viewportH * 0.865f).coerceAtLeast(360.dp))
                         )
                     }
