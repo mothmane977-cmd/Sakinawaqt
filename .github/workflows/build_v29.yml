@@ -346,6 +346,10 @@ jobs:
           done
           rm -rf /tmp/quran_dl
 
+      # 4.5. جلب خط المصحف العثماني المتجه (QCF4/UthmanicHafs) أوفلاين (v86)
+      - name: Fetch Uthmanic Vector Font
+        run: python3 scripts/fetch_qcf4_assets.py
+
       # 5. فك تشفير مفتاح التوقيع الرسمي من GitHub Secrets
       - name: Decode Release Keystore
         env:
