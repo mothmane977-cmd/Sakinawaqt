@@ -1960,8 +1960,6 @@ private fun QuranMushafReaderContent(
     var selectedAyahIdx by remember(state.currentReaderPage) { mutableIntStateOf(0) }
     var bookmarkedAyahNum by remember(state.currentReaderPage) { mutableStateOf<Int?>(null) }
     var activeGharibBubble by remember(state.currentReaderPage) { mutableStateOf<Pair<String, String>?>(null) }
-    // v86: تفعيل المصحف التفاعلي المتجه (QCF4/العثماني) افتراضياً لرواية حفص لتحقيق تظليل الآية 100% وتلوين غريب القرآن
-    val useVectorInteractive = (state.riwayah == QuranRiwayah.HAFS) || !isWebpPackReady
     LaunchedEffect(bookmarkToastText) {
         if (bookmarkToastText != null) {
             delay(2200L)
@@ -1973,6 +1971,8 @@ private fun QuranMushafReaderContent(
     val isWebpPackReady = remember(state.riwayah, packProgress.extractedPages) {
         SakinaPrintedMushafEngine.isPackReady(readerCtx, activeWebpPack)
     }
+    // v86: تفعيل المصحف التفاعلي المتجه (QCF4/العثماني) افتراضياً لرواية حفص لتحقيق تظليل الآية 100% وتلوين غريب القرآن
+    val useVectorInteractive = (state.riwayah == QuranRiwayah.HAFS) || !isWebpPackReady
     var showSpotlight by remember { mutableStateOf(!SakinaMushafProPrefs.hasSeenSpotlight(readerCtx)) }
     val activeKhatmahName = remember(state.currentReaderPage) { SakinaKhatmahStore.loadSlot(readerCtx).name }
 
