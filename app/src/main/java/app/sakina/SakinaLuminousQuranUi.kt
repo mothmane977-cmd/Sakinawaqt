@@ -1958,6 +1958,10 @@ private fun QuranMushafReaderContent(
     var mushafFrameStyle by remember { mutableIntStateOf(0) } // 0 = أخضر زمردي ملكي، 1 = ذهبي متوهج، 2 = كلاسيكي
     var longPressFracY by remember { mutableFloatStateOf(0.45f) }
     var selectedAyahIdx by remember(state.currentReaderPage) { mutableIntStateOf(0) }
+    var bookmarkedAyahNum by remember(state.currentReaderPage) { mutableStateOf<Int?>(null) }
+    var activeGharibBubble by remember(state.currentReaderPage) { mutableStateOf<Pair<String, String>?>(null) }
+    // v86: تفعيل المصحف التفاعلي المتجه (QCF4/العثماني) افتراضياً لرواية حفص لتحقيق تظليل الآية 100% وتلوين غريب القرآن
+    val useVectorInteractive = (state.riwayah == QuranRiwayah.HAFS) || !isWebpPackReady
     LaunchedEffect(bookmarkToastText) {
         if (bookmarkToastText != null) {
             delay(2200L)
@@ -2263,12 +2267,12 @@ private fun QuranMushafReaderContent(
                             }
                             .verticalScroll(pageScroll)
                             .padding(
-                                start = if (isWebpPackReady) 0.dp else 14.dp,
-                                end = if (isWebpPackReady) 0.dp else 14.dp,
-                                top = if (isWebpPackReady) 0.dp else 14.dp,
-                                bottom = if (isWebpPackReady) 0.dp else 28.dp
+                                start = if (isWebpPackReady && !useVectorInteractive) 0.dp else 14.dp,
+                                end = if (isWebpPackReady && !useVectorInteractive) 0.dp else 14.dp,
+                                top = if (isWebpPackReady && !useVectorInteractive) 0.dp else 14.dp,
+                                bottom = if (isWebpPackReady && !useVectorInteractive) 0.dp else 28.dp
                             ),
-                        verticalArrangement = if (isWebpPackReady) Arrangement.Center else Arrangement.Top,
+                        verticalArrangement = if (isWebpPackReady && !useVectorInteractive) Arrangement.Center else Arrangement.Top,
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                     val combinedAyahs = buildAnnotatedString {
@@ -2310,7 +2314,7 @@ private fun QuranMushafReaderContent(
                             SakinaPrintedMushafEngine.loadPageBitmap(readerCtx, state.riwayah, pageIndex + 1)
                         } else null
                     }
-                    if (pageBmp != null) {
+                    if (pageBmp != null && !useVectorInteractive) {
                         Image(
                             bitmap = pageBmp!!.asImageBitmap(),
                             contentDescription = "صفحة ${pageIndex + 1}",
@@ -2326,37 +2330,41 @@ private fun QuranMushafReaderContent(
                                 .alpha(if (hideAyahsForTest) 0.06f else 1f)
                         )
                     } else {
-                        if (!isWebpPackReady && pageIndex + 1 == state.currentReaderPage) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(bottom = 8.dp)
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(Color(0xE0072821))
-                                    .border(0.8.dp, SakinaLuxuryColors.ChampagneGold.copy(alpha = 0.65f), RoundedCornerShape(12.dp))
-                                    .clickable { showWebpPacksDialog = true }
-                                    .padding(horizontal = 10.dp, vertical = 6.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Text(
-                                    text = "⬇ تحميل المصحف المطبوع 1080px (${activeWebpPack.approxSizeLabel})",
-                                    color = SakinaLuxuryColors.SoftGoldGlow,
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    fontFamily = bodyFontFamily
-                                )
-                                Text("حفص / ورش", color = SakinaLuxuryColors.EmeraldGlow, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        SakinaInteractiveVectorMushafPage(
+                            pageNum = pageIndex + 1,
+                            ayahs = ayahsForThisPage,
+                            isParchment = isParchment,
+                            pageTextColor = pageTextColor,
+                            fontScale = displaySettings.fontScale,
+                            lineSpacingScale = displaySettings.lineSpacingScale,
+                            fallbackFontFamily = quranFontFamily,
+                            highlightedAyahIdx = if (showLongPressDialog && pageIndex + 1 == state.currentReaderPage) selectedAyahIdx else -1,
+                            bookmarkedAyahNum = if (pageIndex + 1 == state.currentReaderPage) bookmarkedAyahNum else null,
+                            hideAyahsForTest = hideAyahsForTest,
+                            onAyahLongPress = { aIdx, fracY ->
+                                selectedAyahIdx = aIdx
+                                longPressFracY = fracY
+                                activeGharibBubble = null
+                                showLongPressDialog = true
+                            },
+                            onAyahNumberTap = { ayNum ->
+                                onToggleBookmark()
+                                if (bookmarkedAyahNum == ayNum) {
+                                    bookmarkedAyahNum = null
+                                    bookmarkToastText = "تم إلغاء علامة التوقف عن الآية ($ayNum)"
+                                } else {
+                                    bookmarkedAyahNum = ayNum
+                                    bookmarkToastText = "✓ تم اختيار الآية ($ayNum) كعلامة توقف"
+                                }
+                            },
+                            onGharibWordTap = { w, m ->
+                                activeGharibBubble = w to m
+                            },
+                            onPlainTap = {
+                                if (activeGharibBubble != null) activeGharibBubble = null
+                                else if (showLongPressDialog) showLongPressDialog = false
+                                else onToggleBars()
                             }
-                        }
-                        Text(
-                            text = combinedAyahs,
-                            color = pageTextColor,
-                            fontSize = (autoFontSp.value * displaySettings.fontScale).sp,
-                            lineHeight = (autoLineSp.value * displaySettings.fontScale * displaySettings.lineSpacingScale).sp,
-                            fontFamily = quranFontFamily,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.alpha(if (hideAyahsForTest) 0.06f else 1f)
                         )
                     }
                     }
@@ -2628,7 +2636,7 @@ private fun QuranMushafReaderContent(
                 }
 
                 // 1. في وضع الصور المطبوعة: محرك إحداثيات الآيات يرسم تظليلاً متعدد الأسطر من بداية الآية حتى نهايتها
-                if (isWebpPackReady) {
+                if (isWebpPackReady && !useVectorInteractive) {
                     Canvas(modifier = Modifier.fillMaxSize()) {
                         for (seg in ayahSegments) {
                             val leftPx = seg.leftFrac * size.width
@@ -2902,6 +2910,51 @@ private fun QuranMushafReaderContent(
                             }
                         }
                     }
+                }
+            }
+        }
+
+        // فقاعة شرح كلمة غريب القرآن الفورية عند لمس أي كلمة ملوّنة (v86)
+        AnimatedVisibility(
+            visible = activeGharibBubble != null,
+            enter = fadeIn(tween(160)) + slideInVertically(tween(200)) { it / 2 },
+            exit = fadeOut(tween(150)) + slideOutVertically(tween(180)) { it / 2 },
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = 78.dp, start = 18.dp, end = 18.dp)
+        ) {
+            activeGharibBubble?.let { (word, meaning) ->
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(Color(0xF506241E))
+                        .border(1.2.dp, SakinaLuxuryColors.SoftGoldGlow.copy(alpha = 0.85f), RoundedCornerShape(18.dp))
+                        .clickable { activeGharibBubble = null }
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "✦ معنى «$word»",
+                            color = SakinaLuxuryColors.SoftGoldGlow,
+                            fontSize = 13.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            fontFamily = headingFontFamily
+                        )
+                        Text("✕", color = SakinaLuxuryColors.SoftGoldGlow, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    }
+                    Text(
+                        text = meaning,
+                        color = SakinaOrbitalColors.WarmCream,
+                        fontSize = 12.5.sp,
+                        lineHeight = 19.sp,
+                        fontFamily = bodyFontFamily
+                    )
                 }
             }
         }
