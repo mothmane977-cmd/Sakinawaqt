@@ -2372,8 +2372,8 @@ private fun QuranMushafReaderContent(
                 )
             }
 
-            // رقم الصفحة الهادئ + اسم الختمة النشطة أسفل إطار المصحف
-            if (!localBarsVisible) {
+            // رقم الصفحة الهادئ + اسم الختمة النشطة (يُخفى تلقائياً في وضع الصور المطبوعة لعدم التداخل مع رقم الصفحة المطبوع)
+            if (!localBarsVisible && !isWebpPackReady) {
                 Text(
                     text = "${state.currentReaderPage}  ·  $activeKhatmahName",
                     color = if (isParchment) Color(0xFF8C6B2F) else SakinaLuxuryColors.SoftGoldGlow.copy(alpha = 0.85f),
@@ -2618,18 +2618,17 @@ private fun QuranMushafReaderContent(
                         indication = null
                     ) { showLongPressDialog = false }
             ) {
-                val bandY = (maxHeight * longPressFracY).coerceIn(72.dp, (maxHeight - 90.dp).coerceAtLeast(72.dp))
+                val ayahSegments = remember(state.currentReaderPage, safeIdx, pageAyahs) {
+                    SakinaAyahCoordsEngine.computeAyahSegments(
+                        ctx = readerCtx,
+                        pageNum = state.currentReaderPage,
+                        pageAyahs = pageAyahs,
+                        targetAyahIdx = safeIdx
+                    )
+                }
 
-                // 1. في وضع الصور المطبوعة: محرك إحداثيات الآيات (الخيار ب — v84) يرسم تظليلاً متعدد الأسطر من بداية الآية حتى نهايتها
+                // 1. في وضع الصور المطبوعة: محرك إحداثيات الآيات يرسم تظليلاً متعدد الأسطر من بداية الآية حتى نهايتها
                 if (isWebpPackReady) {
-                    val ayahSegments = remember(state.currentReaderPage, safeIdx, pageAyahs) {
-                        SakinaAyahCoordsEngine.computeAyahSegments(
-                            ctx = readerCtx,
-                            pageNum = state.currentReaderPage,
-                            pageAyahs = pageAyahs,
-                            targetAyahIdx = safeIdx
-                        )
-                    }
                     Canvas(modifier = Modifier.fillMaxSize()) {
                         for (seg in ayahSegments) {
                             val leftPx = seg.leftFrac * size.width
@@ -2653,12 +2652,20 @@ private fun QuranMushafReaderContent(
                     }
                 }
 
-                // 2. قوس الفقاعات البلورية وحده فوق التظليل الذهبي (Point 12)
+                // 2. ربط موضع قوس الفقاعات مباشرةً بموضع الآية المظلّلة (فوقها مباشرة، أو أسفلها إن كانت في أعلى الصفحة) — v85
+                val firstSegTopY = if (isWebpPackReady && ayahSegments.isNotEmpty()) maxHeight * ayahSegments.first().topFrac else maxHeight * longPressFracY
+                val lastSegBotY = if (isWebpPackReady && ayahSegments.isNotEmpty()) maxHeight * ayahSegments.last().bottomFrac else firstSegTopY + 40.dp
+                val arcPosY = if (firstSegTopY >= 152.dp) {
+                    (firstSegTopY - 142.dp).coerceAtLeast(12.dp)
+                } else {
+                    (lastSegBotY + 8.dp).coerceAtMost((maxHeight - 160.dp).coerceAtLeast(12.dp))
+                }
+
                 Column(
                     modifier = Modifier
                         .fillMaxWidth(0.96f)
                         .align(Alignment.TopCenter)
-                        .absoluteOffset(y = (bandY - 148.dp).coerceAtLeast(16.dp))
+                        .absoluteOffset(y = arcPosY)
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null
