@@ -1953,6 +1953,7 @@ private fun QuranMushafReaderContent(
     var isVerticalScrollMode by remember { mutableStateOf(false) }
     var bookmarkToastText by remember { mutableStateOf<String?>(null) }
     var showGestureGuideDialog by remember { mutableStateOf(false) }
+    var showMushafMenuDialog by remember { mutableStateOf(false) }
     var radialDragX by remember { mutableFloatStateOf(0f) }
     var radialDragY by remember { mutableFloatStateOf(0f) }
     var mushafFrameStyle by remember { mutableIntStateOf(0) } // 0 = أخضر زمردي ملكي، 1 = ذهبي متوهج، 2 = كلاسيكي
@@ -2075,54 +2076,18 @@ private fun QuranMushafReaderContent(
                     }
                 )
         ) {
-            // إطار خيط ذهبي واحد نحيف وعريض قريب جداً من حافة الشاشة ليسع أسطر القرآن برحابة دون أي تداخل
+            // خلفية ورقية بيضاء/كريمية صافية (#FDFBF5) + الإطار المصحفي المزخرف باللون الأخضر الزمردي (v89)
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(if (isParchment) chosenPaperColor else Color(0xFF071B18))
+                    .background(if (isParchment) Color(0xFFFDFBF5) else Color(0xFF071B18))
             ) {
-                Canvas(modifier = Modifier.fillMaxSize()) {
-                    val m = 3.dp.toPx()
-                    val strokeColor = when (mushafFrameStyle) {
-                        0 -> Color(0xFF0E4B3B) // أخضر زمردي ملكي مثل خلفية المشغّل
-                        1 -> Color(0xFFD4AF37) // ذهبي متوهج
-                        else -> if (isParchment) chosenFrameColor else SakinaLuxuryColors.ChampagneGold.copy(alpha = 0.72f)
-                    }
-                    val frameW = if (mushafFrameStyle == 2) 1.2.dp.toPx() else 2.6.dp.toPx()
-                    drawRoundRect(
-                        color = strokeColor,
-                        topLeft = Offset(m, m),
-                        size = Size(size.width - m * 2, size.height - m * 2),
-                        cornerRadius = CornerRadius(8.dp.toPx(), 8.dp.toPx()),
-                        style = Stroke(width = frameW)
-                    )
-                    // إطار مزدوج مزخرف بأسلوب مصحف المدينة بألوان التطبيق (زمردي ملكي + ذهبي متوهج) — v88
-                    val innerM = m + 4.dp.toPx()
-                    drawRoundRect(
-                        color = Color(0x99D4AF37),
-                        topLeft = Offset(innerM, innerM),
-                        size = Size(size.width - innerM * 2, size.height - innerM * 2),
-                        cornerRadius = CornerRadius(6.dp.toPx(), 6.dp.toPx()),
-                        style = Stroke(width = 0.9.dp.toPx())
-                    )
-                    val d = 3.4.dp.toPx()
-                    val cOff = innerM + 5.dp.toPx()
-                    listOf(
-                        Offset(cOff, cOff),
-                        Offset(size.width - cOff, cOff),
-                        Offset(cOff, size.height - cOff),
-                        Offset(size.width - cOff, size.height - cOff)
-                    ).forEach { center ->
-                        val p = Path().apply {
-                            moveTo(center.x, center.y - d)
-                            lineTo(center.x + d, center.y)
-                            lineTo(center.x, center.y + d)
-                            lineTo(center.x - d, center.y)
-                            close()
-                        }
-                        drawPath(p, color = Color(0xFFD4AF37))
-                    }
-                }
+                Image(
+                    painter = painterResource(id = R.drawable.bg_mushaf_frame_emerald_v89),
+                    contentDescription = null,
+                    contentScale = ContentScale.FillBounds,
+                    modifier = Modifier.fillMaxSize()
+                )
             }
 
             // تقليب الصفحات الأفقي (HorizontalPager) أو التمرير الرأسي المتصل (LazyColumn) حسب اختيار القارئ — v81
@@ -2279,10 +2244,10 @@ private fun QuranMushafReaderContent(
                             }
                             .verticalScroll(pageScroll)
                             .padding(
-                                start = if (isWebpPackReady && !useVectorInteractive) 0.dp else 14.dp,
-                                end = if (isWebpPackReady && !useVectorInteractive) 0.dp else 14.dp,
-                                top = if (isWebpPackReady && !useVectorInteractive) 0.dp else 14.dp,
-                                bottom = if (isWebpPackReady && !useVectorInteractive) 0.dp else 28.dp
+                                start = if (isWebpPackReady && !useVectorInteractive) 0.dp else 24.dp,
+                                end = if (isWebpPackReady && !useVectorInteractive) 0.dp else 24.dp,
+                                top = if (isWebpPackReady && !useVectorInteractive) 0.dp else 22.dp,
+                                bottom = if (isWebpPackReady && !useVectorInteractive) 0.dp else 54.dp
                             ),
                         verticalArrangement = if (isWebpPackReady && !useVectorInteractive) Arrangement.Center else Arrangement.Top,
                         horizontalAlignment = Alignment.CenterHorizontally
@@ -2350,14 +2315,14 @@ private fun QuranMushafReaderContent(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            // زر القائمة/الرجوع العائم
+                            // زر القائمة العائم (يفتح قائمة المصحف الكاملة وليس زر رجوع) — v89
                             Box(
                                 modifier = Modifier
                                     .size(32.dp)
                                     .clip(CircleShape)
                                     .background(Color(0xEE082E26))
                                     .border(0.9.dp, SakinaLuxuryColors.ChampagneGold.copy(alpha = 0.78f), CircleShape)
-                                    .clickable { onCloseReader() },
+                                    .clickable { showMushafMenuDialog = true },
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text("☰", color = SakinaLuxuryColors.SoftGoldGlow, fontSize = 14.sp, fontWeight = FontWeight.Bold)
@@ -2541,7 +2506,7 @@ private fun QuranMushafReaderContent(
             }
 
             AnimatedVisibility(
-                visible = localBarsVisible || radialMenuOpen,
+                visible = !useVectorInteractive && (localBarsVisible || radialMenuOpen),
                 enter = fadeIn(tween(180)),
                 exit = fadeOut(tween(160)),
                 modifier = Modifier
@@ -3290,6 +3255,53 @@ private fun QuranMushafReaderContent(
             headingFontFamily = headingFontFamily,
             bodyFontFamily = bodyFontFamily,
             onDismiss = { showMeaningsDialog = false }
+        )
+    }
+
+    if (showMushafMenuDialog) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { showMushafMenuDialog = false },
+            containerColor = Color(0xFF061E1B),
+            title = {
+                Text(
+                    text = "✦ قائمة المصحف",
+                    color = SakinaLuxuryColors.SoftGoldGlow,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold,
+                    fontFamily = headingFontFamily
+                )
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val items = listOf(
+                        Triple("📚 فهرس السور والأجزاء", "الرجوع إلى الفهرس") { showMushafMenuDialog = false; onCloseReader() },
+                        Triple("🔖 العلامات المرجعية", "عرض وحفظ العلامات") { showMushafMenuDialog = false; showBookmarks10Dialog = true },
+                        Triple("📖 تبديل الرواية", if (state.riwayah == QuranRiwayah.HAFS) "الحالية: حفص ← ورش" else "الحالية: ورش ← حفص") { showMushafMenuDialog = false; onRiwayahToggle() },
+                        Triple("🌙 مظهر الصفحة", if (isParchment) "التبديل إلى الوضع الليلي" else "التبديل إلى الورق الكريمي") { showMushafMenuDialog = false; onToggleReaderTheme() },
+                        Triple("↕ وضع التصفح", if (isVerticalScrollMode) "التبديل إلى تقليب أفقي" else "التبديل إلى تمرير عمودي") { showMushafMenuDialog = false; isVerticalScrollMode = !isVerticalScrollMode },
+                        Triple("⚙ إعدادات الخط والعرض", "تكبير الخط، السطوع، التمرير التلقائي") { showMushafMenuDialog = false; showDisplayDialog = true }
+                    )
+                    items.forEach { (title, sub, action) ->
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(Color(0xFF041413))
+                                .border(0.8.dp, SakinaLuxuryColors.ChampagneGold.copy(alpha = 0.5f), RoundedCornerShape(12.dp))
+                                .clickable(onClick = action)
+                                .padding(horizontal = 12.dp, vertical = 9.dp)
+                        ) {
+                            Text(title, color = SakinaLuxuryColors.SoftGoldGlow, fontSize = 13.sp, fontWeight = FontWeight.Bold, fontFamily = headingFontFamily)
+                            Text(sub, color = SakinaOrbitalColors.WarmCream.copy(alpha = 0.78f), fontSize = 11.sp, fontFamily = bodyFontFamily)
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = { showMushafMenuDialog = false }) {
+                    Text("إغلاق", color = SakinaLuxuryColors.SoftGoldGlow, fontWeight = FontWeight.Bold)
+                }
+            }
         )
     }
 

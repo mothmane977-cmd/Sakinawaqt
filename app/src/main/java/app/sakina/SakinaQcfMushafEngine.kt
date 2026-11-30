@@ -34,11 +34,12 @@ import androidx.compose.ui.unit.sp
  */
 object SakinaQcf4FontManager {
     private val cache = mutableMapOf<Int, FontFamily?>()
+    private val loadedFlag = mutableMapOf<Int, Boolean>()
 
-    fun fontFamilyForPage(ctx: Context, pageNum: Int, fallback: FontFamily): FontFamily {
+    fun fontFamilyForPage(ctx: Context, pageNum: Int, fallback: FontFamily): Pair<FontFamily, Boolean> {
         val bucket = ((pageNum - 1) / 13) + 1
         val cached = cache[bucket]
-        if (cached != null) return cached
+        if (cached != null) return cached to (loadedFlag[bucket] ?: false)
         val candidates = listOf(
             "qcf4/QCF4_%03d.ttf".format(bucket),
             "qcf4/QCF4_%02d.ttf".format(bucket),
@@ -51,22 +52,31 @@ object SakinaQcf4FontManager {
                 if (tf != null) {
                     val ff = FontFamily(tf)
                     cache[bucket] = ff
-                    return ff
+                    loadedFlag[bucket] = true
+                    return ff to true
                 }
             } catch (_: Exception) {}
         }
-        return fallback
+        loadedFlag[bucket] = false
+        return fallback to false
     }
 
-    /** تنظيف تسلسل الفتحة + الألف الخنجرية الذي يسبب الدائرة المنقطة ◌ في خطوط Android الاحتياطية */
-    fun sanitizeUthmaniForRendering(raw: String): String {
-        return raw
-            .replace("\u064E\u0670", "\u0670") // فتحة + ألف خنجرية -> ألف خنجرية صافية بلا دائرة منقطة
+    /** v89: منع ظهور الدائرة المنقطة نهائياً؛ إذا لم يكن الخط العثماني محمّلاً نُبدّل الألف الخنجرية بألف صافية */
+    fun sanitizeUthmaniForRendering(raw: String, hasUthmanicFont: Boolean): String {
+        var s = raw
+            .replace("\u064E\u0670", "\u0670")
             .replace("\u0670\u064E", "\u0670")
             .replace("\u0653\u0670", "\u0670")
             .replace("\u0670\u0653", "\u0670")
-            .replace("\u06DF", "")             // السكون المستدير الزائد الذي يظهر كدائرة منقطة في بعض الخطوط
+            .replace("\u06DF", "")
             .replace("\u06E0", "")
+            .replace("\u06E1", "")
+        if (!hasUthmanicFont) {
+            s = s
+                .replace("\u0670", "\u0627")
+                .replace("\u0671", "\u0627")
+        }
+        return s
     }
 }
 
@@ -155,7 +165,7 @@ fun SakinaInteractiveVectorMushafPage(
     modifier: Modifier = Modifier
 ) {
     val ctx = LocalContext.current
-    val activeFont = remember(pageNum, fallbackFontFamily) {
+    val (activeFont, hasUthmanicFont) = remember(pageNum, fallbackFontFamily) {
         SakinaQcf4FontManager.fontFamilyForPage(ctx, pageNum, fallbackFontFamily)
     }
 
@@ -169,7 +179,7 @@ fun SakinaInteractiveVectorMushafPage(
             ayahs.forEachIndexed { aIdx, ayah ->
                 val isHl = aIdx == highlightedAyahIdx
                 val bg = if (isHl) highlightBg else Color.Unspecified
-                val rawText = SakinaQcf4FontManager.sanitizeUthmaniForRendering(ayah.styledText.text)
+                val rawText = SakinaQcf4FontManager.sanitizeUthmaniForRendering(ayah.styledText.text, hasUthmanicFont)
                 val words = rawText.split(" ")
 
                 pushStringAnnotation(tag = "AYAH_IDX", annotation = aIdx.toString())
