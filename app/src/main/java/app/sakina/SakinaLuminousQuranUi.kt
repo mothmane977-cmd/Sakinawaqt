@@ -120,6 +120,7 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -1147,7 +1148,7 @@ private fun QuranIndexPortalContent(
                         SurahIndexRow(
                             surah = surah,
                             strings = strings,
-                            headingFontFamily = headingFontFamily,
+                            headingFontFamily = ornateCalligraphyFont,
                             bodyFontFamily = bodyFontFamily,
                             isPinned = surah.number in pinnedSet,
                             hasBookmark = surah.startPage in bookmarkedPages,
@@ -1956,6 +1957,7 @@ private fun QuranMushafReaderContent(
     var showMushafMenuDialog by remember { mutableStateOf(false) }
     val mushafThemePrefs = remember(readerCtx) { readerCtx.getSharedPreferences("nurqunoot_mushaf_theme_v92", Context.MODE_PRIVATE) }
     var ornateTheme by remember { mutableStateOf(MushafOrnateTheme.fromId(mushafThemePrefs.getString("ornate_theme", "emerald"))) }
+    val ornateCalligraphyFont = remember { FontFamily(Font(R.font.sakina_ornate_title)) }
     var radialDragX by remember { mutableFloatStateOf(0f) }
     var radialDragY by remember { mutableFloatStateOf(0f) }
     var mushafFrameStyle by remember { mutableIntStateOf(0) } // 0 = أخضر زمردي ملكي، 1 = ذهبي متوهج، 2 = كلاسيكي
@@ -2248,8 +2250,8 @@ private fun QuranMushafReaderContent(
                             }
                             .verticalScroll(pageScroll)
                             .padding(
-                                start = if (isWebpPackReady && !useVectorInteractive) 0.dp else (maxWidth * 0.115f).coerceAtLeast(36.dp),
-                                end = if (isWebpPackReady && !useVectorInteractive) 0.dp else (maxWidth * 0.115f).coerceAtLeast(36.dp),
+                                start = if (isWebpPackReady && !useVectorInteractive) 0.dp else (maxWidth * 0.074f).coerceAtLeast(22.dp),
+                                end = if (isWebpPackReady && !useVectorInteractive) 0.dp else (maxWidth * 0.074f).coerceAtLeast(22.dp),
                                 top = if (isWebpPackReady && !useVectorInteractive) 0.dp else (viewportH * 0.062f).coerceAtLeast(44.dp),
                                 bottom = if (isWebpPackReady && !useVectorInteractive) 0.dp else (viewportH * 0.068f).coerceAtLeast(48.dp)
                             ),
@@ -2402,9 +2404,9 @@ private fun QuranMushafReaderContent(
                         Text(
                             text = "الجزء ${SakinaQcf4FontManager.toArabicIndicDigits(SakinaMushafProPrefs.approxJuzForPage(state.currentReaderPage))}",
                             color = textColorHdr,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            fontFamily = headingFontFamily,
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            fontFamily = ornateCalligraphyFont,
                             maxLines = 1
                         )
                     }
@@ -2421,9 +2423,9 @@ private fun QuranMushafReaderContent(
                         Text(
                             text = state.surahs.lastOrNull { it.startPage <= state.currentReaderPage }?.arabicName ?: state.currentReaderSurah,
                             color = textColorHdr,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            fontFamily = headingFontFamily,
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            fontFamily = ornateCalligraphyFont,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -2482,9 +2484,9 @@ private fun QuranMushafReaderContent(
                         Text(
                             text = SakinaQcf4FontManager.toArabicIndicDigits(state.currentReaderPage),
                             color = textColorHdr,
-                            fontSize = 13.5.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            fontFamily = headingFontFamily,
+                            fontSize = 14.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            fontFamily = ornateCalligraphyFont,
                             maxLines = 1
                         )
                     }

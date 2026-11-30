@@ -162,14 +162,12 @@ object SakinaQcf4FontManager {
     }
 
     fun sanitizeFallbackUthmani(raw: String): String {
+        // v93: الحفاظ على الرسم العثماني الصحيح دون تحويل الألف الخنجرية إلى ألف عادية لمنع أي خطأ إملائي
         return raw
-            .replace("\u064E\u0670", "\u0627")
-            .replace("\u0670\u064E", "\u0627")
-            .replace("\u0653\u0670", "\u0627")
-            .replace("\u0670\u0653", "\u0627")
-            .replace("\u0670", "\u0627")
-            .replace("\u0671", "\u0627")
-            .replace(Regex("[\u06D6-\u06ED]"), "")
+            .replace("\u064E\u0670", "\u0670")
+            .replace("\u0670\u064E", "\u0670")
+            .replace("\u06DF", "")
+            .replace("\u06E0", "")
     }
 
     fun toArabicIndicDigits(num: Int): String {
@@ -304,9 +302,8 @@ fun SakinaInteractiveVectorMushafPage(
                 if (!surahStartName.isNullOrBlank()) {
                     Box(
                         modifier = Modifier
-                            .fillMaxWidth(0.96f)
-                            .height(48.dp)
-                            .padding(vertical = 2.dp),
+                            .fillMaxWidth(1f)
+                            .height(54.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Image(
@@ -316,12 +313,23 @@ fun SakinaInteractiveVectorMushafPage(
                             modifier = Modifier.fillMaxSize()
                         )
                         Text(
-                            text = surahStartName,
+                            text = if (surahStartName.startsWith("سورة")) surahStartName else "سُورَةُ $surahStartName",
                             color = ornateTheme.textOnCream,
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.Bold,
                             fontFamily = headingFontFamily,
                             maxLines = 1
+                        )
+                    }
+                    if (pageNum != 1 && pageNum != 187) {
+                        Text(
+                            text = "بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ",
+                            color = pageTextColor,
+                            fontSize = (baseFontSp * 0.92f).sp,
+                            fontWeight = FontWeight.SemiBold,
+                            fontFamily = fallbackFontFamily,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp)
                         )
                     }
                 }
@@ -444,9 +452,9 @@ fun SakinaInteractiveVectorMushafPage(
             if (!surahStartName.isNullOrBlank()) {
                 Box(
                     modifier = Modifier
-                        .fillMaxWidth(0.96f)
-                        .height(48.dp)
-                        .padding(bottom = 6.dp),
+                        .fillMaxWidth(1f)
+                        .height(54.dp)
+                        .padding(bottom = 4.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Image(
@@ -456,12 +464,23 @@ fun SakinaInteractiveVectorMushafPage(
                         modifier = Modifier.fillMaxSize()
                     )
                     Text(
-                        text = surahStartName,
+                        text = if (surahStartName.startsWith("سورة")) surahStartName else "سُورَةُ $surahStartName",
                         color = ornateTheme.textOnCream,
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold,
                         fontFamily = headingFontFamily,
                         maxLines = 1
+                    )
+                }
+                if (pageNum != 1 && pageNum != 187) {
+                    Text(
+                        text = "بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ",
+                        color = pageTextColor,
+                        fontSize = (18.5f * fontScale).sp,
+                        fontWeight = FontWeight.SemiBold,
+                        fontFamily = fallbackFontFamily,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp)
                     )
                 }
             }
