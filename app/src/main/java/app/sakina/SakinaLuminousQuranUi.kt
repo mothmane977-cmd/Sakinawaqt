@@ -2229,22 +2229,26 @@ private fun QuranMushafReaderContent(
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(min = viewportH)
-                            .pointerInput(pageIndex, ayahsForThisPage.size) {
-                                detectTapGestures(
-                                    onTap = {
-                                        if (showLongPressDialog) showLongPressDialog = false
-                                        else onToggleBars()
-                                    },
-                                    onLongPress = { offset ->
-                                        val hPx = size.height.toFloat().coerceAtLeast(1f)
-                                        val fracY = (offset.y / hPx).coerceIn(0.08f, 0.92f)
-                                        longPressFracY = fracY
-                                        val count = ayahsForThisPage.size.coerceAtLeast(1)
-                                        selectedAyahIdx = (fracY * count).toInt().coerceIn(0, count - 1)
-                                        showLongPressDialog = true
-                                    }
-                                )
-                            }
+                            .then(
+                                // v87: تعطيل مستشعر اللمس الخارجي في الوضع التفاعلي المتجه حتى لا يتعارض مع تظليل الآية أو النقر على غريب القرآن
+                                if (useVectorInteractive) Modifier
+                                else Modifier.pointerInput(pageIndex, ayahsForThisPage.size) {
+                                    detectTapGestures(
+                                        onTap = {
+                                            if (showLongPressDialog) showLongPressDialog = false
+                                            else onToggleBars()
+                                        },
+                                        onLongPress = { offset ->
+                                            val hPx = size.height.toFloat().coerceAtLeast(1f)
+                                            val fracY = (offset.y / hPx).coerceIn(0.08f, 0.92f)
+                                            longPressFracY = fracY
+                                            val count = ayahsForThisPage.size.coerceAtLeast(1)
+                                            selectedAyahIdx = (fracY * count).toInt().coerceIn(0, count - 1)
+                                            showLongPressDialog = true
+                                        }
+                                    )
+                                }
+                            )
                             .pointerInput(Unit) {
                                 // v81: تفعيل التكبير بإصبعين فقط (pointers >= 2) ليعمل التمرير الأفقي بإصبع واحد بسلاسة 100%
                                 awaitEachGesture {
@@ -2661,8 +2665,8 @@ private fun QuranMushafReaderContent(
                 }
 
                 // 2. ربط موضع قوس الفقاعات مباشرةً بموضع الآية المظلّلة (فوقها مباشرة، أو أسفلها إن كانت في أعلى الصفحة) — v85
-                val firstSegTopY = if (isWebpPackReady && ayahSegments.isNotEmpty()) maxHeight * ayahSegments.first().topFrac else maxHeight * longPressFracY
-                val lastSegBotY = if (isWebpPackReady && ayahSegments.isNotEmpty()) maxHeight * ayahSegments.last().bottomFrac else firstSegTopY + 40.dp
+                val firstSegTopY = if (isWebpPackReady && !useVectorInteractive && ayahSegments.isNotEmpty()) maxHeight * ayahSegments.first().topFrac else maxHeight * longPressFracY
+                val lastSegBotY = if (isWebpPackReady && !useVectorInteractive && ayahSegments.isNotEmpty()) maxHeight * ayahSegments.last().bottomFrac else firstSegTopY + 40.dp
                 val arcPosY = if (firstSegTopY >= 152.dp) {
                     (firstSegTopY - 142.dp).coerceAtLeast(12.dp)
                 } else {

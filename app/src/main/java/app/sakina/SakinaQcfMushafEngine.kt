@@ -2,27 +2,17 @@ package app.sakina
 
 import android.content.Context
 import android.graphics.Typeface
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -34,21 +24,19 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withStyle
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 /**
- * محرك المصحف التفاعلي المتجه (QCF4 + الخط العثماني — v86):
- * - يقرأ خطوط QCF4 من assets/qcf4/ تلقائياً إن تم تضمينها عبر GitHub Actions، ويعمل بسلاسة بالخط العثماني المدمج كاحتياطي
- * - يظلّل الآية المختارة بدقة 100% من أول حرف حتى رقمها ﴿X﴾
- * - يلوّن ألفاظ غريب القرآن باللون الزمردي/السماوي وتظهر فقاعة الشرح فوراً عند لمس الكلمة
- * - النقر على رقم الآية ﴿X﴾ يضع أو يلغي علامة التوقف مباشرةً
+ * محرك المصحف التفاعلي المتجه (QCF4 + الخط العثماني — v87):
+ * - يقرأ خط مجمع الملك فهد UthmanicHafs.ttf من assets/qcf4/ تلقائياً
+ * - يعالج تسلسل الألف الخنجرية (ٰ) لمنع ظهور الدائرة المنقطة ◌ نهائياً على أي جهاز أو خط
+ * - يستخدم rememberUpdatedState داخل pointerInput لضمان دقة 100% في تظليل الآية المختارة وشرح غريب القرآن
  */
 object SakinaQcf4FontManager {
     private val cache = mutableMapOf<Int, FontFamily?>()
 
     fun fontFamilyForPage(ctx: Context, pageNum: Int, fallback: FontFamily): FontFamily {
-        val bucket = ((pageNum - 1) / 13) + 1 // 47 ملف خط تغطي 604 صفحة
+        val bucket = ((pageNum - 1) / 13) + 1
         val cached = cache[bucket]
         if (cached != null) return cached
         val candidates = listOf(
@@ -68,6 +56,17 @@ object SakinaQcf4FontManager {
             } catch (_: Exception) {}
         }
         return fallback
+    }
+
+    /** تنظيف تسلسل الفتحة + الألف الخنجرية الذي يسبب الدائرة المنقطة ◌ في خطوط Android الاحتياطية */
+    fun sanitizeUthmaniForRendering(raw: String): String {
+        return raw
+            .replace("\u064E\u0670", "\u0670") // فتحة + ألف خنجرية -> ألف خنجرية صافية بلا دائرة منقطة
+            .replace("\u0670\u064E", "\u0670")
+            .replace("\u0653\u0670", "\u0670")
+            .replace("\u0670\u0653", "\u0670")
+            .replace("\u06DF", "")             // السكون المستدير الزائد الذي يظهر كدائرة منقطة في بعض الخطوط
+            .replace("\u06E0", "")
     }
 }
 
@@ -130,7 +129,6 @@ object SakinaGharibDictionary {
         val norm = normalize(rawWord)
         if (norm.length < 3) return null
         entries[norm]?.let { return it }
-        // مطابقة مع إزالة حرف العطف (و / ف / ب / ل) في بداية الكلمة
         if (norm.length >= 4 && norm[0] in listOf('و', 'ف', 'ب', 'ل')) {
             entries[norm.substring(1)]?.let { return it }
         }
@@ -171,7 +169,7 @@ fun SakinaInteractiveVectorMushafPage(
             ayahs.forEachIndexed { aIdx, ayah ->
                 val isHl = aIdx == highlightedAyahIdx
                 val bg = if (isHl) highlightBg else Color.Unspecified
-                val rawText = ayah.styledText.text
+                val rawText = SakinaQcf4FontManager.sanitizeUthmaniForRendering(ayah.styledText.text)
                 val words = rawText.split(" ")
 
                 pushStringAnnotation(tag = "AYAH_IDX", annotation = aIdx.toString())
@@ -201,7 +199,6 @@ fun SakinaInteractiveVectorMushafPage(
                 }
                 pop()
 
-                // رقم الآية القابل للنقر المباشر لحفظ أو إلغاء علامة التوقف
                 val isBm = bookmarkedAyahNum == ayah.ayahNumber
                 pushStringAnnotation(tag = "AYAH_NUM", annotation = ayah.ayahNumber.toString())
                 withStyle(
@@ -236,6 +233,15 @@ fun SakinaInteractiveVectorMushafPage(
 
     var layoutResult by remember(pageNum) { mutableStateOf<TextLayoutResult?>(null) }
 
+    // v87: استخدام rememberUpdatedState لضمان قراءة أحدث نص وأحدث تخطيط عند اللمس أو الضغط المطوّل
+    val latestAnnotated by rememberUpdatedState(annotated)
+    val latestLayout by rememberUpdatedState(layoutResult)
+    val latestAyahCount by rememberUpdatedState(ayahs.size)
+    val latestOnLongPress by rememberUpdatedState(onAyahLongPress)
+    val latestOnNumTap by rememberUpdatedState(onAyahNumberTap)
+    val latestOnGharibTap by rememberUpdatedState(onGharibWordTap)
+    val latestOnPlainTap by rememberUpdatedState(onPlainTap)
+
     Text(
         text = annotated,
         color = pageTextColor,
@@ -247,40 +253,42 @@ fun SakinaInteractiveVectorMushafPage(
         modifier = modifier
             .fillMaxWidth()
             .alpha(if (hideAyahsForTest) 0.06f else 1f)
-            .pointerInput(pageNum, ayahs) {
+            .pointerInput(pageNum) {
                 detectTapGestures(
                     onTap = { pos ->
-                        val lr = layoutResult
+                        val lr = latestLayout
+                        val ann = latestAnnotated
                         if (lr != null) {
-                            val offset = lr.getOffsetForPosition(pos)
-                            val numHit = annotated.getStringAnnotations("AYAH_NUM", offset, offset).firstOrNull()
+                            val offset = lr.getOffsetForPosition(pos).coerceIn(0, ann.length)
+                            val numHit = ann.getStringAnnotations("AYAH_NUM", offset, offset).firstOrNull()
                             if (numHit != null) {
-                                numHit.item.toIntOrNull()?.let { onAyahNumberTap(it) }
+                                numHit.item.toIntOrNull()?.let { latestOnNumTap(it) }
                                 return@detectTapGestures
                             }
-                            val gharibHit = annotated.getStringAnnotations("GHARIB", offset, offset).firstOrNull()
+                            val gharibHit = ann.getStringAnnotations("GHARIB", offset, offset).firstOrNull()
                             if (gharibHit != null) {
                                 val parts = gharibHit.item.split("||", limit = 2)
                                 if (parts.size == 2) {
-                                    onGharibWordTap(parts[0], parts[1])
+                                    latestOnGharibTap(parts[0], parts[1])
                                     return@detectTapGestures
                                 }
                             }
                         }
-                        onPlainTap()
+                        latestOnPlainTap()
                     },
                     onLongPress = { pos ->
-                        val lr = layoutResult
+                        val lr = latestLayout
+                        val ann = latestAnnotated
                         val fracY = (pos.y / size.height.toFloat().coerceAtLeast(1f)).coerceIn(0.08f, 0.92f)
                         if (lr != null) {
-                            val offset = lr.getOffsetForPosition(pos)
-                            val ayahHit = annotated.getStringAnnotations("AYAH_IDX", offset, offset).firstOrNull()
+                            val offset = lr.getOffsetForPosition(pos).coerceIn(0, ann.length)
+                            val ayahHit = ann.getStringAnnotations("AYAH_IDX", offset, offset).firstOrNull()
                             val idx = ayahHit?.item?.toIntOrNull()
-                                ?: (fracY * ayahs.size.coerceAtLeast(1)).toInt().coerceIn(0, (ayahs.lastIndex).coerceAtLeast(0))
-                            onAyahLongPress(idx, fracY)
+                                ?: (fracY * latestAyahCount.coerceAtLeast(1)).toInt().coerceIn(0, (latestAyahCount - 1).coerceAtLeast(0))
+                            latestOnLongPress(idx, fracY)
                         } else {
-                            val idx = (fracY * ayahs.size.coerceAtLeast(1)).toInt().coerceIn(0, (ayahs.lastIndex).coerceAtLeast(0))
-                            onAyahLongPress(idx, fracY)
+                            val idx = (fracY * latestAyahCount.coerceAtLeast(1)).toInt().coerceIn(0, (latestAyahCount - 1).coerceAtLeast(0))
+                            latestOnLongPress(idx, fracY)
                         }
                     }
                 )
