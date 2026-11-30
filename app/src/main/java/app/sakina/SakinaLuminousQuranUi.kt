@@ -2096,9 +2096,17 @@ private fun QuranMushafReaderContent(
                         cornerRadius = CornerRadius(8.dp.toPx(), 8.dp.toPx()),
                         style = Stroke(width = frameW)
                     )
-                    // زخرفة معيّنة صغيرة وأنيقة جداً في الزوايا الأربع
-                    val d = 3.2.dp.toPx()
-                    val cOff = m + 5.dp.toPx()
+                    // إطار مزدوج مزخرف بأسلوب مصحف المدينة بألوان التطبيق (زمردي ملكي + ذهبي متوهج) — v88
+                    val innerM = m + 4.dp.toPx()
+                    drawRoundRect(
+                        color = Color(0x99D4AF37),
+                        topLeft = Offset(innerM, innerM),
+                        size = Size(size.width - innerM * 2, size.height - innerM * 2),
+                        cornerRadius = CornerRadius(6.dp.toPx(), 6.dp.toPx()),
+                        style = Stroke(width = 0.9.dp.toPx())
+                    )
+                    val d = 3.4.dp.toPx()
+                    val cOff = innerM + 5.dp.toPx()
                     listOf(
                         Offset(cOff, cOff),
                         Offset(size.width - cOff, cOff),
@@ -2112,7 +2120,7 @@ private fun QuranMushafReaderContent(
                             lineTo(center.x - d, center.y)
                             close()
                         }
-                        drawPath(p, color = strokeColor)
+                        drawPath(p, color = Color(0xFFD4AF37))
                     }
                 }
             }
@@ -2334,6 +2342,75 @@ private fun QuranMushafReaderContent(
                                 .alpha(if (hideAyahsForTest) 0.06f else 1f)
                         )
                     } else {
+                        // ترويسة مصحف المدينة بألوان نور قنوت (الجزء يميناً · اسم السورة يساراً · زرا القائمة والبحث العائمان) — v88
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 4.dp, bottom = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            // زر القائمة/الرجوع العائم
+                            Box(
+                                modifier = Modifier
+                                    .size(32.dp)
+                                    .clip(CircleShape)
+                                    .background(Color(0xEE082E26))
+                                    .border(0.9.dp, SakinaLuxuryColors.ChampagneGold.copy(alpha = 0.78f), CircleShape)
+                                    .clickable { onCloseReader() },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text("☰", color = SakinaLuxuryColors.SoftGoldGlow, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                            }
+
+                            // شريط الجزء + السورة المزخرف
+                            Row(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .padding(horizontal = 8.dp)
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(if (isParchment) Color(0x180E4B3B) else Color(0x88041815))
+                                    .border(0.85.dp, SakinaLuxuryColors.ChampagneGold.copy(alpha = 0.65f), RoundedCornerShape(14.dp))
+                                    .padding(horizontal = 10.dp, vertical = 4.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "الجزء ${SakinaMushafProPrefs.approxJuzForPage(pageIndex + 1)}",
+                                    color = if (isParchment) Color(0xFF0E4B3B) else SakinaLuxuryColors.SoftGoldGlow,
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    fontFamily = headingFontFamily
+                                )
+                                Text("✦", color = SakinaLuxuryColors.ChampagneGold, fontSize = 9.sp)
+                                Text(
+                                    text = state.surahs.lastOrNull { it.startPage <= (pageIndex + 1) }?.arabicName ?: state.currentReaderSurah,
+                                    color = if (isParchment) Color(0xFF0E4B3B) else SakinaLuxuryColors.SoftGoldGlow,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    fontFamily = headingFontFamily
+                                )
+                            }
+
+                            // زر البحث/الانتقال السريع العائم
+                            Box(
+                                modifier = Modifier
+                                    .size(32.dp)
+                                    .clip(CircleShape)
+                                    .background(Color(0xEE082E26))
+                                    .border(0.9.dp, SakinaLuxuryColors.ChampagneGold.copy(alpha = 0.78f), CircleShape)
+                                    .clickable { showJumpPageDialog = true },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Search,
+                                    contentDescription = "انتقال",
+                                    tint = SakinaLuxuryColors.SoftGoldGlow,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
+                        }
+
                         SakinaInteractiveVectorMushafPage(
                             pageNum = pageIndex + 1,
                             ayahs = ayahsForThisPage,
@@ -2384,22 +2461,51 @@ private fun QuranMushafReaderContent(
                 )
             }
 
-            // رقم الصفحة الهادئ + اسم الختمة النشطة (يُخفى تلقائياً في وضع الصور المطبوعة لعدم التداخل مع رقم الصفحة المطبوع)
-            if (!localBarsVisible && !isWebpPackReady) {
-                Text(
-                    text = "${state.currentReaderPage}  ·  $activeKhatmahName",
-                    color = if (isParchment) Color(0xFF8C6B2F) else SakinaLuxuryColors.SoftGoldGlow.copy(alpha = 0.85f),
-                    fontSize = 11.5.sp,
-                    fontWeight = FontWeight.Bold,
-                    fontFamily = SakinaNumeralFont,
-                    style = TextStyle(
-                        fontFeatureSettings = "tnum",
-                        platformStyle = PlatformTextStyle(includeFontPadding = false)
-                    ),
+            // شريط أسفل الصفحة بأسلوب مصحف المدينة (رقم الصفحة داخل مصحف صغير + زر العين 👁 للتسميع) بألوان التطبيق — v88
+            if (useVectorInteractive) {
+                Row(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
-                        .padding(bottom = 13.dp)
-                )
+                        .padding(bottom = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    // شارة رقم الصفحة
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(if (isParchment) Color(0xEE082E26) else Color(0xEE051C19))
+                            .border(0.95.dp, SakinaLuxuryColors.ChampagneGold.copy(alpha = 0.8f), RoundedCornerShape(10.dp))
+                            .clickable { showJumpPageDialog = true }
+                            .padding(horizontal = 12.dp, vertical = 4.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "📖 ${state.currentReaderPage}",
+                            color = SakinaLuxuryColors.SoftGoldGlow,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            fontFamily = SakinaNumeralFont,
+                            style = TextStyle(fontFeatureSettings = "tnum")
+                        )
+                    }
+                    // زر العين (👁) لإخفاء/إظهار الآيات لاختبار الحفظ
+                    Box(
+                        modifier = Modifier
+                            .size(30.dp)
+                            .clip(CircleShape)
+                            .background(if (hideAyahsForTest) Color(0xFF0E4B3B) else Color(0xCC06231D))
+                            .border(
+                                1.dp,
+                                if (hideAyahsForTest) SakinaLuxuryColors.EmeraldGlow else SakinaLuxuryColors.ChampagneGold.copy(alpha = 0.72f),
+                                CircleShape
+                            )
+                            .clickable { hideAyahsForTest = !hideAyahsForTest },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text("👁", fontSize = 12.5.sp)
+                    }
+                }
             }
         }
 
@@ -2685,108 +2791,84 @@ private fun QuranMushafReaderContent(
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     val copyPayload = "$ayahText ﴿$ayahNum﴾ — ${state.currentReaderSurah}"
-                    // إصلاح تبديل الأيقونات: ترجمة (الكرة الأرضية)، تجويد (الفقاعة البلورية 22961.webp)
-                    val arcBubbles = listOf(
-                        Triple("علامة", R.drawable.ic_bubble_bookmark) {
-                            onToggleBookmark()
-                            bookmarkToastText = if (isCurrentPageBookmarked) "تم إلغاء علامة التوقف" else "✓ تم اختيار الآية ($ayahNum) كعلامة توقف"
-                            showLongPressDialog = false
-                        },
-                        Triple("ترجمة", R.drawable.ic_bubble_tajweed) {
-                            showBubbleTranslation = !showBubbleTranslation
-                            if (showBubbleTranslation) showBubbleTajweed = false
-                        },
-                        Triple("استماع", R.drawable.ic_bubble_listen) {
-                            showLongPressDialog = false
-                            onListenAyah()
-                        },
-                        Triple("نسخ", R.drawable.ic_bubble_copy) {
-                            val cm = readerCtx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                            cm.setPrimaryClip(ClipData.newPlainText("Quran", copyPayload))
-                            bookmarkToastText = "✓ تم نسخ الآية ($ayahNum)"
-                            showLongPressDialog = false
-                        },
-                        Triple("تجويد", R.drawable.ic_crystal_medallion_emerald_3d) {
-                            showBubbleTajweed = !showBubbleTajweed
-                            if (showBubbleTajweed) showBubbleTranslation = false
-                        },
-                        Triple("تفسير", R.drawable.ic_bubble_tafsir) {
-                            showLongPressDialog = false
-                            showPageTafsirDialog = true
-                        }
-                    )
-
-                    val xFracs = listOf(-0.42f, -0.26f, -0.09f, 0.09f, 0.26f, 0.42f)
-                    val yDps = listOf(60f, 22f, 2f, 2f, 22f, 60f)
-
-                    BoxWithConstraints(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(138.dp)
-                    ) {
-                        val boxW = maxWidth
-                        Canvas(modifier = Modifier.fillMaxSize()) {
-                            val originX = size.width / 2f
-                            val originY = size.height
-                            for (i in xFracs.indices) {
-                                val targetX = originX + size.width * xFracs[i] * arcBloom
-                                val targetY = (yDps[i] + 24f).dp.toPx()
-                                val ctrlX = originX + (targetX - originX) * 0.35f
-                                val ctrlY = originY - (originY - targetY) * 0.55f
-                                val ray = Path().apply {
-                                    moveTo(originX, originY)
-                                    quadraticBezierTo(ctrlX, ctrlY, targetX, targetY)
+                    // قائمة مصحف المدينة العائمة بألوان نور قنوت (زمردي مخملي + حدود ذهبية متوهجة) — v88
+                    if (!showBubbleTajweed && !showBubbleTranslation) {
+                        Column(
+                            modifier = Modifier
+                                .width(210.dp)
+                                .clip(RoundedCornerShape(18.dp))
+                                .background(
+                                    Brush.verticalGradient(
+                                        listOf(Color(0xF5072821), Color(0xFA041614))
+                                    )
+                                )
+                                .border(1.25.dp, SakinaLuxuryColors.ChampagneGold.copy(alpha = 0.85f), RoundedCornerShape(18.dp))
+                                .padding(vertical = 6.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            val menuItems = listOf(
+                                Triple("تفسير", "📖") {
+                                    showLongPressDialog = false
+                                    showPageTafsirDialog = true
+                                },
+                                Triple("ترجمة", "🌐") {
+                                    showBubbleTranslation = true
+                                    showBubbleTajweed = false
+                                },
+                                Triple(if (bookmarkedAyahNum == ayahNum) "حذف العلامة المرجعية" else "علامة مرجعية", "🔖") {
+                                    onToggleBookmark()
+                                    if (bookmarkedAyahNum == ayahNum) {
+                                        bookmarkedAyahNum = null
+                                        bookmarkToastText = "تم الحذف من العلامات المرجعية"
+                                    } else {
+                                        bookmarkedAyahNum = ayahNum
+                                        bookmarkToastText = "✓ تم الإضافة للعلامات المرجعية (آية $ayahNum)"
+                                    }
+                                    showLongPressDialog = false
+                                },
+                                Triple("الاستماع للآيات", "🔊") {
+                                    showLongPressDialog = false
+                                    onListenAyah()
+                                },
+                                Triple("أحكام التجويد", "✦") {
+                                    showBubbleTajweed = true
+                                    showBubbleTranslation = false
+                                },
+                                Triple("نسخ ومشاركة", "📋") {
+                                    val cm = readerCtx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                    cm.setPrimaryClip(ClipData.newPlainText("Quran", copyPayload))
+                                    bookmarkToastText = "✓ تم نسخ الآية ($ayahNum)"
+                                    showLongPressDialog = false
                                 }
-                                drawPath(
-                                    path = ray,
-                                    brush = Brush.verticalGradient(
-                                        listOf(Color(0xBBFFF2C2), Color(0x666AE8B8), Color(0x22FFFFFF))
-                                    ),
-                                    style = Stroke(width = 1.5.dp.toPx(), cap = StrokeCap.Round)
-                                )
-                            }
-                        }
-
-                        for (i in arcBubbles.indices) {
-                            val (lbl, resId, onTap) = arcBubbles[i]
-                            val xOff = (boxW * xFracs[i]) * arcBloom
-                            val yOff = (yDps[i] * arcBloom).dp
-                            // v84: دمج الرمز واسم الوظيفة داخل الكرة البلورية نفسها دون أي بطاقات خارجية تحتها
-                            Box(
-                                modifier = Modifier
-                                    .align(Alignment.TopCenter)
-                                    .absoluteOffset(x = xOff, y = yOff)
-                                    .size(58.dp)
-                                    .alpha(arcBloom)
-                                    .clip(CircleShape)
-                                    .clickable(onClick = onTap),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Image(
-                                    painter = painterResource(id = resId),
-                                    contentDescription = lbl,
-                                    contentScale = ContentScale.Fit,
-                                    modifier = Modifier.fillMaxSize()
-                                )
-                                Box(
+                            )
+                            menuItems.forEachIndexed { mIdx, (label, iconTxt, onTap) ->
+                                Row(
                                     modifier = Modifier
-                                        .align(Alignment.BottomCenter)
                                         .fillMaxWidth()
-                                        .background(
-                                            Brush.verticalGradient(
-                                                listOf(Color.Transparent, Color(0xCC041B17))
-                                            )
-                                        )
-                                        .padding(bottom = 5.dp, top = 4.dp),
-                                    contentAlignment = Alignment.Center
+                                        .clickable(onClick = onTap)
+                                        .padding(horizontal = 14.dp, vertical = 9.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
                                     Text(
-                                        text = lbl,
-                                        color = Color(0xFFFFF4CC),
-                                        fontSize = 8.5.sp,
-                                        fontWeight = FontWeight.ExtraBold,
+                                        text = iconTxt,
+                                        color = SakinaLuxuryColors.SoftGoldGlow,
+                                        fontSize = 15.sp
+                                    )
+                                    Text(
+                                        text = label,
+                                        color = SakinaOrbitalColors.WarmCream,
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.Bold,
                                         fontFamily = bodyFontFamily,
-                                        maxLines = 1
+                                        modifier = Modifier.weight(1f).padding(start = 10.dp)
+                                    )
+                                }
+                                if (mIdx < menuItems.lastIndex) {
+                                    HorizontalDivider(
+                                        color = SakinaLuxuryColors.ChampagneGold.copy(alpha = 0.25f),
+                                        thickness = 0.7.dp,
+                                        modifier = Modifier.padding(horizontal = 12.dp)
                                     )
                                 }
                             }
