@@ -2080,7 +2080,7 @@ private fun QuranMushafReaderContent(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(if (isParchment) Color(0xFFFDFBF5) else Color(0xFF071B18))
+                    .background(if (isParchment) Color(0xFFFFFFFF) else Color(0xFF071B18))
             ) {
                 Image(
                     painter = painterResource(id = R.drawable.bg_mushaf_frame_emerald_v89),
@@ -2246,8 +2246,8 @@ private fun QuranMushafReaderContent(
                             .padding(
                                 start = if (isWebpPackReady && !useVectorInteractive) 0.dp else 24.dp,
                                 end = if (isWebpPackReady && !useVectorInteractive) 0.dp else 24.dp,
-                                top = if (isWebpPackReady && !useVectorInteractive) 0.dp else 22.dp,
-                                bottom = if (isWebpPackReady && !useVectorInteractive) 0.dp else 54.dp
+                                top = if (isWebpPackReady && !useVectorInteractive) 0.dp else 44.dp,
+                                bottom = if (isWebpPackReady && !useVectorInteractive) 0.dp else 48.dp
                             ),
                         verticalArrangement = if (isWebpPackReady && !useVectorInteractive) Arrangement.Center else Arrangement.Top,
                         horizontalAlignment = Alignment.CenterHorizontally
@@ -2307,75 +2307,6 @@ private fun QuranMushafReaderContent(
                                 .alpha(if (hideAyahsForTest) 0.06f else 1f)
                         )
                     } else {
-                        // ترويسة مصحف المدينة بألوان نور قنوت (الجزء يميناً · اسم السورة يساراً · زرا القائمة والبحث العائمان) — v88
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(top = 4.dp, bottom = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            // زر القائمة العائم (يفتح قائمة المصحف الكاملة وليس زر رجوع) — v89
-                            Box(
-                                modifier = Modifier
-                                    .size(32.dp)
-                                    .clip(CircleShape)
-                                    .background(Color(0xEE082E26))
-                                    .border(0.9.dp, SakinaLuxuryColors.ChampagneGold.copy(alpha = 0.78f), CircleShape)
-                                    .clickable { showMushafMenuDialog = true },
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text("☰", color = SakinaLuxuryColors.SoftGoldGlow, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                            }
-
-                            // شريط الجزء + السورة المزخرف
-                            Row(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .padding(horizontal = 8.dp)
-                                    .clip(RoundedCornerShape(14.dp))
-                                    .background(if (isParchment) Color(0x180E4B3B) else Color(0x88041815))
-                                    .border(0.85.dp, SakinaLuxuryColors.ChampagneGold.copy(alpha = 0.65f), RoundedCornerShape(14.dp))
-                                    .padding(horizontal = 10.dp, vertical = 4.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = "الجزء ${SakinaMushafProPrefs.approxJuzForPage(pageIndex + 1)}",
-                                    color = if (isParchment) Color(0xFF0E4B3B) else SakinaLuxuryColors.SoftGoldGlow,
-                                    fontSize = 11.5.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    fontFamily = headingFontFamily
-                                )
-                                Text("✦", color = SakinaLuxuryColors.ChampagneGold, fontSize = 9.sp)
-                                Text(
-                                    text = state.surahs.lastOrNull { it.startPage <= (pageIndex + 1) }?.arabicName ?: state.currentReaderSurah,
-                                    color = if (isParchment) Color(0xFF0E4B3B) else SakinaLuxuryColors.SoftGoldGlow,
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    fontFamily = headingFontFamily
-                                )
-                            }
-
-                            // زر البحث/الانتقال السريع العائم
-                            Box(
-                                modifier = Modifier
-                                    .size(32.dp)
-                                    .clip(CircleShape)
-                                    .background(Color(0xEE082E26))
-                                    .border(0.9.dp, SakinaLuxuryColors.ChampagneGold.copy(alpha = 0.78f), CircleShape)
-                                    .clickable { showJumpPageDialog = true },
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Search,
-                                    contentDescription = "انتقال",
-                                    tint = SakinaLuxuryColors.SoftGoldGlow,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                            }
-                        }
-
                         SakinaInteractiveVectorMushafPage(
                             pageNum = pageIndex + 1,
                             ayahs = ayahsForThisPage,
@@ -2426,45 +2357,133 @@ private fun QuranMushafReaderContent(
                 )
             }
 
-            // شريط أسفل الصفحة بأسلوب مصحف المدينة (رقم الصفحة داخل مصحف صغير + زر العين 👁 للتسميع) بألوان التطبيق — v88
+            // الترويسة العلوية المدمجة في الحافة العلوية للإطار المزخرف (☰ · الجزء · السورة · 🔍) — v90
             if (useVectorInteractive) {
                 Row(
                     modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .padding(bottom = 12.dp),
+                        .align(Alignment.TopCenter)
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 5.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    // شارة رقم الصفحة
+                    Box(
+                        modifier = Modifier
+                            .size(30.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(if (isParchment) Color(0xFFFFFFFF) else Color(0xEE082E26))
+                            .border(1.dp, Color(0xFF0E7C66), RoundedCornerShape(8.dp))
+                            .clickable { showMushafMenuDialog = true },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text("☰", color = if (isParchment) Color(0xFF0A4737) else SakinaLuxuryColors.SoftGoldGlow, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                    }
+
+                    // كرتوشة الجزء (يميناً في RTL)
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(10.dp))
-                            .background(if (isParchment) Color(0xEE082E26) else Color(0xEE051C19))
-                            .border(0.95.dp, SakinaLuxuryColors.ChampagneGold.copy(alpha = 0.8f), RoundedCornerShape(10.dp))
+                            .background(if (isParchment) Color(0xFFFFFFFF) else Color(0xEE06231D))
+                            .border(1.dp, Color(0xFF0E7C66), RoundedCornerShape(10.dp))
+                            .padding(horizontal = 12.dp, vertical = 3.dp)
+                    ) {
+                        Text(
+                            text = "الجزء ${SakinaQcf4FontManager.toArabicIndicDigits(SakinaMushafProPrefs.approxJuzForPage(state.currentReaderPage))}",
+                            color = if (isParchment) Color(0xFF0A4737) else SakinaLuxuryColors.SoftGoldGlow,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            fontFamily = headingFontFamily
+                        )
+                    }
+
+                    // كرتوشة السورة (يساراً في RTL)
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(if (isParchment) Color(0xFFFFFFFF) else Color(0xEE06231D))
+                            .border(1.dp, Color(0xFF0E7C66), RoundedCornerShape(10.dp))
+                            .padding(horizontal = 12.dp, vertical = 3.dp)
+                    ) {
+                        Text(
+                            text = state.surahs.lastOrNull { it.startPage <= state.currentReaderPage }?.arabicName ?: state.currentReaderSurah,
+                            color = if (isParchment) Color(0xFF0A4737) else SakinaLuxuryColors.SoftGoldGlow,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            fontFamily = headingFontFamily
+                        )
+                    }
+
+                    Box(
+                        modifier = Modifier
+                            .size(30.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(if (isParchment) Color(0xFFFFFFFF) else Color(0xEE082E26))
+                            .border(1.dp, Color(0xFF0E7C66), RoundedCornerShape(8.dp))
+                            .clickable { showJumpPageDialog = true },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Search,
+                            contentDescription = "انتقال",
+                            tint = if (isParchment) Color(0xFF0A4737) else SakinaLuxuryColors.SoftGoldGlow,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+                }
+
+                // الشريط السفلي المدمج في الحافة السفلية للإطار المزخرف (جميع المعاني ^ · رقم الصفحة ٣ · 👁) — v90
+                Row(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .padding(horizontal = 18.dp, vertical = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    // زر جميع المعاني ^
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(if (isParchment) Color(0xFFFFFFFF) else Color(0xEE06231D))
+                            .border(1.dp, Color(0xFF0E7C66), RoundedCornerShape(10.dp))
+                            .clickable { showMeaningsDialog = true }
+                            .padding(horizontal = 10.dp, vertical = 3.dp)
+                    ) {
+                        Text(
+                            text = "جميع المعاني ⌃",
+                            color = if (isParchment) Color(0xFF0A4737) else SakinaLuxuryColors.SoftGoldGlow,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            fontFamily = bodyFontFamily
+                        )
+                    }
+
+                    // رقم الصفحة داخل شارة المصحف
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(if (isParchment) Color(0xFFFFFFFF) else Color(0xEE06231D))
+                            .border(1.1.dp, Color(0xFF0E7C66), RoundedCornerShape(10.dp))
                             .clickable { showJumpPageDialog = true }
-                            .padding(horizontal = 12.dp, vertical = 4.dp),
+                            .padding(horizontal = 14.dp, vertical = 3.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = "📖 ${state.currentReaderPage}",
-                            color = SakinaLuxuryColors.SoftGoldGlow,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold,
-                            fontFamily = SakinaNumeralFont,
-                            style = TextStyle(fontFeatureSettings = "tnum")
+                            text = SakinaQcf4FontManager.toArabicIndicDigits(state.currentReaderPage),
+                            color = if (isParchment) Color(0xFF0A4737) else SakinaLuxuryColors.SoftGoldGlow,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            fontFamily = headingFontFamily
                         )
                     }
+
                     // زر العين (👁) لإخفاء/إظهار الآيات لاختبار الحفظ
                     Box(
                         modifier = Modifier
                             .size(30.dp)
                             .clip(CircleShape)
-                            .background(if (hideAyahsForTest) Color(0xFF0E4B3B) else Color(0xCC06231D))
-                            .border(
-                                1.dp,
-                                if (hideAyahsForTest) SakinaLuxuryColors.EmeraldGlow else SakinaLuxuryColors.ChampagneGold.copy(alpha = 0.72f),
-                                CircleShape
-                            )
+                            .background(if (hideAyahsForTest) Color(0xFF0E7C66) else if (isParchment) Color(0xFFFFFFFF) else Color(0xEE06231D))
+                            .border(1.dp, Color(0xFF0E7C66), CircleShape)
                             .clickable { hideAyahsForTest = !hideAyahsForTest },
                         contentAlignment = Alignment.Center
                     ) {
