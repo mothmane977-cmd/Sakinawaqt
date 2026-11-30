@@ -2,16 +2,18 @@ package app.sakina
 
 import android.content.Context
 import android.graphics.Typeface
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.text.InlineTextContent
-import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -22,13 +24,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.Placeholder
-import androidx.compose.ui.text.PlaceholderVerticalAlign
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.buildAnnotatedString
@@ -39,42 +37,131 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import org.json.JSONObject
+
+
+enum class MushafOrnateTheme(
+    val id: String,
+    val titleAr: String,
+    val shortAr: String,
+    val frameRes: Int,
+    val surahBannerRes: Int,
+    val accentColor: Color,
+    val highlightBg: Color,
+    val textOnCream: Color
+) {
+    EMERALD(
+        id = "emerald",
+        titleAr = "الأخضر الزمردي (الافتراضي)",
+        shortAr = "زمردي",
+        frameRes = R.drawable.bg_mushaf_frame_v92_emerald,
+        surahBannerRes = R.drawable.bg_mushaf_surah_v92_emerald,
+        accentColor = Color(0xFF0E6B47),
+        highlightBg = Color(0x360E6B47),
+        textOnCream = Color(0xFF0A3D29)
+    ),
+    TURQUOISE(
+        id = "turquoise",
+        titleAr = "الفيروزي (مصحف المدينة)",
+        shortAr = "فيروزي",
+        frameRes = R.drawable.bg_mushaf_frame_v92_turquoise,
+        surahBannerRes = R.drawable.bg_mushaf_surah_v92_turquoise,
+        accentColor = Color(0xFF0B7A82),
+        highlightBg = Color(0x360B7A82),
+        textOnCream = Color(0xFF084B52)
+    ),
+    ROYAL_BLUE(
+        id = "royal_blue",
+        titleAr = "الأزرق الملكي",
+        shortAr = "أزرق",
+        frameRes = R.drawable.bg_mushaf_frame_v92_royal_blue,
+        surahBannerRes = R.drawable.bg_mushaf_surah_v92_royal_blue,
+        accentColor = Color(0xFF1A3278),
+        highlightBg = Color(0x331A3278),
+        textOnCream = Color(0xFF132459)
+    ),
+    BURGUNDY(
+        id = "burgundy",
+        titleAr = "العنابي الملكي",
+        shortAr = "عنابي",
+        frameRes = R.drawable.bg_mushaf_frame_v92_burgundy,
+        surahBannerRes = R.drawable.bg_mushaf_surah_v92_burgundy,
+        accentColor = Color(0xFF6B1622),
+        highlightBg = Color(0x306B1622),
+        textOnCream = Color(0xFF4D0E17)
+    );
+
+    companion object {
+        fun fromId(id: String?): MushafOrnateTheme = values().firstOrNull { it.id == id } ?: EMERALD
+    }
+}
+
+data class QcfWordGlyph(
+    val codeV2: String,
+    val uthmani: String,
+    val ayahNum: Int,
+    val isEndMarker: Boolean
+)
 
 /**
- * محرك المصحف التفاعلي المتجه (v90):
- * - يزيل الدائرة المنقطة نهائياً في جميع الحالات بتنظيف الألف الخنجرية وعلامات التشكيل المتعارضة دائماً
- * - يعرض سطور الصفحة بمحاذاة كاملة (Justify) متناسقة ملء الشاشة
- * - يزخرف أرقام الآيات داخل أوسمة دائرية زمردية-ذهبية (InlineTextContent) بأرقام عربية مشرقية
- * - يلوّن ألفاظ غريب القرآن وتنبثق بطاقة الشرح فور لمس الكلمة
+ * محرك مصحف المدينة الحقيقي بـ 15 سطراً (QCF V2 — v91):
+ * - يقرأ خط الصفحة الرسمي (assets/qcf2/p{page}.ttf) وتخطيط الأسطر الـ 15 (assets/qcf2/p{page}.json)
+ * - صفر دوائر منقطة، خط عثمان طه الأصيل، أرقام آيات مزخرفة داخل الخط، 15 سطراً تملأ الصفحة بالكامل
+ * - تظليل دقيق 100% للآية المختارة + تلوين ألفاظ غريب القرآن وشرحها عند اللمس
  */
 object SakinaQcf4FontManager {
-    private val cache = mutableMapOf<Int, FontFamily?>()
+    private val fontCache = mutableMapOf<Int, FontFamily>()
+    private val linesCache = mutableMapOf<Int, List<List<QcfWordGlyph>>>()
 
-    fun fontFamilyForPage(ctx: Context, pageNum: Int, fallback: FontFamily): FontFamily {
-        val bucket = ((pageNum - 1) / 13) + 1
-        val cached = cache[bucket]
-        if (cached != null) return cached
-        val candidates = listOf(
-            "qcf4/QCF4_%03d.ttf".format(bucket),
-            "qcf4/QCF4_%02d.ttf".format(bucket),
-            "qcf4/p%d.ttf".format(pageNum),
-            "qcf4/UthmanicHafs.ttf"
-        )
-        for (assetPath in candidates) {
-            try {
-                val tf = Typeface.createFromAsset(ctx.assets, assetPath)
-                if (tf != null) {
-                    val ff = FontFamily(tf)
-                    cache[bucket] = ff
-                    return ff
-                }
-            } catch (_: Exception) {}
+    fun loadQcf2Font(ctx: Context, pageNum: Int): FontFamily? {
+        fontCache[pageNum]?.let { return it }
+        return try {
+            val tf = Typeface.createFromAsset(ctx.assets, "qcf2/p$pageNum.ttf")
+            if (tf != null) {
+                val ff = FontFamily(tf)
+                fontCache[pageNum] = ff
+                ff
+            } else null
+        } catch (_: Exception) {
+            null
         }
-        return fallback
     }
 
-    /** v90: تنظيف دائم وشامل يمنع ظهور الدائرة المنقطة ◌ بنسبة 100% بغض النظر عن الخط المحمّل */
-    fun sanitizeUthmaniForRendering(raw: String): String {
+    fun loadQcf2Lines(ctx: Context, pageNum: Int): List<List<QcfWordGlyph>>? {
+        linesCache[pageNum]?.let { return it }
+        return try {
+            val raw = ctx.assets.open("qcf2/p$pageNum.json").bufferedReader().use { it.readText() }
+            val linesArr = JSONObject(raw).optJSONArray("lines") ?: return null
+            val result = mutableListOf<List<QcfWordGlyph>>()
+            for (i in 0 until linesArr.length()) {
+                val wArr = linesArr.getJSONArray(i)
+                val lineWords = mutableListOf<QcfWordGlyph>()
+                for (j in 0 until wArr.length()) {
+                    val o = wArr.getJSONObject(j)
+                    val c = o.optString("c", "")
+                    if (c.isNotEmpty()) {
+                        lineWords.add(
+                            QcfWordGlyph(
+                                codeV2 = c,
+                                uthmani = o.optString("u", ""),
+                                ayahNum = o.optInt("a", 1),
+                                isEndMarker = o.optInt("e", 0) == 1
+                            )
+                        )
+                    }
+                }
+                if (lineWords.isNotEmpty()) result.add(lineWords)
+            }
+            if (result.isNotEmpty()) {
+                linesCache[pageNum] = result
+                result
+            } else null
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    fun sanitizeFallbackUthmani(raw: String): String {
         return raw
             .replace("\u064E\u0670", "\u0627")
             .replace("\u0670\u064E", "\u0627")
@@ -82,20 +169,7 @@ object SakinaQcf4FontManager {
             .replace("\u0670\u0653", "\u0627")
             .replace("\u0670", "\u0627")
             .replace("\u0671", "\u0627")
-            .replace("\u06DF", "")
-            .replace("\u06E0", "")
-            .replace("\u06E1", "")
-            .replace("\u06E2", "")
-            .replace("\u06E3", "")
-            .replace("\u06E4", "")
-            .replace("\u06E5", "")
-            .replace("\u06E6", "")
-            .replace("\u06E7", "")
-            .replace("\u06E8", "")
-            .replace("\u06EA", "")
-            .replace("\u06EB", "")
-            .replace("\u06EC", "")
-            .replace("\u06ED", "")
+            .replace(Regex("[\u06D6-\u06ED]"), "")
     }
 
     fun toArabicIndicDigits(num: Int): String {
@@ -188,174 +262,223 @@ fun SakinaInteractiveVectorMushafPage(
     onAyahNumberTap: (ayahNum: Int) -> Unit,
     onGharibWordTap: (word: String, meaning: String) -> Unit,
     onPlainTap: () -> Unit,
+    ornateTheme: MushafOrnateTheme = MushafOrnateTheme.EMERALD,
+    surahStartName: String? = null,
+    headingFontFamily: FontFamily = FontFamily.Default,
     modifier: Modifier = Modifier
 ) {
     val ctx = LocalContext.current
-    val activeFont = remember(pageNum, fallbackFontFamily) {
-        SakinaQcf4FontManager.fontFamilyForPage(ctx, pageNum, fallbackFontFamily)
+    val qcfFont = remember(pageNum) { SakinaQcf4FontManager.loadQcf2Font(ctx, pageNum) }
+    val qcfLines = remember(pageNum) { SakinaQcf4FontManager.loadQcf2Lines(ctx, pageNum) }
+
+    val gharibColor = if (isParchment) ornateTheme.accentColor else Color(0xFF4DE0A5)
+    val endMarkerColor = if (isParchment) ornateTheme.accentColor else SakinaOrbitalColors.SoftGoldGlow
+    val bookmarkedEndColor = Color(0xFFD4AF37)
+    val highlightBg = if (isParchment) ornateTheme.highlightBg else Color(0x55D4AF37)
+
+    val highlightedAyahNum = remember(ayahs, highlightedAyahIdx) {
+        if (highlightedAyahIdx in ayahs.indices) ayahs[highlightedAyahIdx].ayahNumber else -1
     }
 
-    val gharibColor = if (isParchment) Color(0xFF0E7C66) else Color(0xFF4DE0A5)
-    val highlightBg = if (isParchment) Color(0x360E7C66) else Color(0x55D4AF37)
+    val latestOnLongPress by rememberUpdatedState(onAyahLongPress)
+    val latestOnNumTap by rememberUpdatedState(onAyahNumberTap)
+    val latestOnGharibTap by rememberUpdatedState(onGharibWordTap)
+    val latestOnPlainTap by rememberUpdatedState(onPlainTap)
+    val latestAyahs by rememberUpdatedState(ayahs)
 
-    val annotated = remember(ayahs, isParchment, highlightedAyahIdx) {
-        buildAnnotatedString {
-            ayahs.forEachIndexed { aIdx, ayah ->
-                val isHl = aIdx == highlightedAyahIdx
-                val bg = if (isHl) highlightBg else Color.Unspecified
-                val rawText = SakinaQcf4FontManager.sanitizeUthmaniForRendering(ayah.styledText.text)
-                val words = rawText.split(" ")
+    if (qcfFont != null && !qcfLines.isNullOrEmpty()) {
+        // الوضع الرسمي: محرك QCF V2 بـ 15 سطراً مطابقة حرفياً لمصحف المدينة المنورة
+        BoxWithConstraints(
+            modifier = modifier
+                .fillMaxSize()
+                .alpha(if (hideAyahsForTest) 0.06f else 1f)
+        ) {
+            val baseFontSp = ((maxWidth.value / 15.8f).coerceIn(17.5f, 27.5f)) * fontScale
+            val totalLinesCount = qcfLines.size.coerceAtLeast(1)
 
-                pushStringAnnotation(tag = "AYAH_IDX", annotation = aIdx.toString())
-                words.forEachIndexed { wIdx, word ->
-                    val meaning = SakinaGharibDictionary.lookup(word)
-                    if (meaning != null) {
-                        pushStringAnnotation(tag = "GHARIB", annotation = "$word||$meaning")
-                        withStyle(
-                            SpanStyle(
-                                color = gharibColor,
-                                background = bg,
-                                fontWeight = FontWeight.Bold,
-                                textDecoration = TextDecoration.Underline
-                            )
-                        ) {
-                            append(word)
-                        }
-                        pop()
-                    } else {
-                        withStyle(SpanStyle(background = bg)) {
-                            append(word)
-                        }
-                    }
-                    if (wIdx < words.lastIndex) {
-                        withStyle(SpanStyle(background = bg)) { append(" ") }
+            Column(
+                modifier = Modifier.fillMaxSize(),
+                verticalArrangement = if (pageNum <= 2) Arrangement.spacedBy(8.dp, Alignment.CenterVertically) else Arrangement.SpaceEvenly,
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                if (!surahStartName.isNullOrBlank()) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(0.96f)
+                            .height(48.dp)
+                            .padding(vertical = 2.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Image(
+                            painter = painterResource(id = ornateTheme.surahBannerRes),
+                            contentDescription = surahStartName,
+                            contentScale = ContentScale.FillBounds,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                        Text(
+                            text = surahStartName,
+                            color = ornateTheme.textOnCream,
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            fontFamily = headingFontFamily,
+                            maxLines = 1
+                        )
                     }
                 }
-                pop()
+                qcfLines.forEachIndexed { lineIdx, lineWords ->
+                    val lineAnnotated = remember(lineWords, highlightedAyahNum, bookmarkedAyahNum, isParchment) {
+                        buildAnnotatedString {
+                            lineWords.forEach { w ->
+                                val isHl = w.ayahNum == highlightedAyahNum
+                                val bg = if (isHl) highlightBg else Color.Unspecified
+                                if (w.isEndMarker) {
+                                    val isBm = w.ayahNum == bookmarkedAyahNum
+                                    pushStringAnnotation(tag = "AYAH_NUM", annotation = w.ayahNum.toString())
+                                    withStyle(
+                                        SpanStyle(
+                                            color = if (isBm) bookmarkedEndColor else endMarkerColor,
+                                            background = bg
+                                        )
+                                    ) {
+                                        append(w.codeV2)
+                                    }
+                                    pop()
+                                } else {
+                                    val meaning = SakinaGharibDictionary.lookup(w.uthmani)
+                                    pushStringAnnotation(tag = "AYAH_N", annotation = w.ayahNum.toString())
+                                    if (meaning != null) {
+                                        pushStringAnnotation(tag = "GHARIB", annotation = "${w.uthmani}||$meaning")
+                                        withStyle(SpanStyle(color = gharibColor, background = bg)) {
+                                            append(w.codeV2)
+                                        }
+                                        pop()
+                                    } else {
+                                        withStyle(SpanStyle(background = bg)) {
+                                            append(w.codeV2)
+                                        }
+                                    }
+                                    pop()
+                                }
+                            }
+                        }
+                    }
 
-                // وسام رقم الآية المزخرف المدمج داخل السطر
-                withStyle(SpanStyle(background = bg)) { append(" ") }
-                appendInlineContent("ayah_${ayah.ayahNumber}", "﴿${ayah.ayahNumber}﴾")
-                withStyle(SpanStyle(background = bg)) { append(" ") }
-            }
-        }
-    }
+                    var lineLayout by remember(pageNum, lineIdx) { mutableStateOf<TextLayoutResult?>(null) }
+                    val latestLineAnn by rememberUpdatedState(lineAnnotated)
+                    val latestLineLayout by rememberUpdatedState(lineLayout)
 
-    val charCount = annotated.length
-    val autoFontSp = when {
-        charCount < 260 -> 26.5f
-        charCount < 460 -> 22.5f
-        charCount < 680 -> 20.0f
-        charCount < 920 -> 18.0f
-        else -> 16.5f
-    }
-    val autoLineSp = when {
-        charCount < 260 -> 48f
-        charCount < 460 -> 40f
-        charCount < 680 -> 35f
-        charCount < 920 -> 31f
-        else -> 28f
-    }
-    val badgeSizeSp = (autoFontSp * 1.18f * fontScale).coerceIn(20f, 34f)
-
-    val latestOnNumTap by rememberUpdatedState(onAyahNumberTap)
-    val inlineContentMap = remember(ayahs, bookmarkedAyahNum, isParchment, badgeSizeSp) {
-        ayahs.associate { ayah ->
-            val aNum = ayah.ayahNumber
-            val isBm = bookmarkedAyahNum == aNum
-            "ayah_$aNum" to InlineTextContent(
-                placeholder = Placeholder(
-                    width = badgeSizeSp.sp,
-                    height = badgeSizeSp.sp,
-                    placeholderVerticalAlign = PlaceholderVerticalAlign.TextCenter
-                )
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .clip(CircleShape)
-                        .background(
-                            if (isBm) Brush.radialGradient(listOf(Color(0xFF147A5E), Color(0xFF0A3D2F)))
-                            else Brush.radialGradient(
-                                if (isParchment) listOf(Color(0xFFE6F3EE), Color(0xFFC5E3D8))
-                                else listOf(Color(0xFF114738), Color(0xFF06211A))
-                            )
-                        )
-                        .border(
-                            width = if (isBm) 1.4.dp else 1.0.dp,
-                            color = if (isBm) SakinaLuxuryColors.SoftGoldGlow else Color(0xFF0E7C66),
-                            shape = CircleShape
-                        )
-                        .clickable { latestOnNumTap(aNum) },
-                    contentAlignment = Alignment.Center
-                ) {
                     Text(
-                        text = SakinaQcf4FontManager.toArabicIndicDigits(aNum),
-                        color = if (isBm) SakinaLuxuryColors.SoftGoldGlow else if (isParchment) Color(0xFF0A4737) else SakinaLuxuryColors.SoftGoldGlow,
-                        fontSize = (badgeSizeSp * 0.44f).sp,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1
+                        text = lineAnnotated,
+                        color = pageTextColor,
+                        fontSize = baseFontSp.sp,
+                        fontFamily = qcfFont,
+                        maxLines = 1,
+                        softWrap = false,
+                        textAlign = TextAlign.Center,
+                        onTextLayout = { lineLayout = it },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .pointerInput(pageNum, lineIdx) {
+                                detectTapGestures(
+                                    onTap = { pos ->
+                                        val lr = latestLineLayout
+                                        val ann = latestLineAnn
+                                        if (lr != null) {
+                                            val offset = lr.getOffsetForPosition(pos).coerceIn(0, ann.length)
+                                            val numHit = ann.getStringAnnotations("AYAH_NUM", offset, offset).firstOrNull()
+                                            if (numHit != null) {
+                                                numHit.item.toIntOrNull()?.let { latestOnNumTap(it) }
+                                                return@detectTapGestures
+                                            }
+                                            val gharibHit = ann.getStringAnnotations("GHARIB", offset, offset).firstOrNull()
+                                            if (gharibHit != null) {
+                                                val parts = gharibHit.item.split("||", limit = 2)
+                                                if (parts.size == 2) {
+                                                    latestOnGharibTap(parts[0], parts[1])
+                                                    return@detectTapGestures
+                                                }
+                                            }
+                                        }
+                                        latestOnPlainTap()
+                                    },
+                                    onLongPress = { pos ->
+                                        val lr = latestLineLayout
+                                        val ann = latestLineAnn
+                                        val fracY = ((lineIdx + 0.5f) / totalLinesCount.toFloat()).coerceIn(0.08f, 0.92f)
+                                        val hitAyahNum = if (lr != null) {
+                                            val offset = lr.getOffsetForPosition(pos).coerceIn(0, ann.length)
+                                            ann.getStringAnnotations("AYAH_N", offset, offset).firstOrNull()?.item?.toIntOrNull()
+                                                ?: ann.getStringAnnotations("AYAH_NUM", offset, offset).firstOrNull()?.item?.toIntOrNull()
+                                        } else null
+                                        val idx = if (hitAyahNum != null) {
+                                            latestAyahs.indexOfFirst { it.ayahNumber == hitAyahNum }.takeIf { it >= 0 } ?: 0
+                                        } else 0
+                                        latestOnLongPress(idx, fracY)
+                                    }
+                                )
+                            }
                     )
                 }
             }
         }
-    }
-
-    var layoutResult by remember(pageNum) { mutableStateOf<TextLayoutResult?>(null) }
-
-    val latestAnnotated by rememberUpdatedState(annotated)
-    val latestLayout by rememberUpdatedState(layoutResult)
-    val latestAyahCount by rememberUpdatedState(ayahs.size)
-    val latestOnLongPress by rememberUpdatedState(onAyahLongPress)
-    val latestOnGharibTap by rememberUpdatedState(onGharibWordTap)
-    val latestOnPlainTap by rememberUpdatedState(onPlainTap)
-
-    Text(
-        text = annotated,
-        inlineContent = inlineContentMap,
-        color = pageTextColor,
-        fontSize = (autoFontSp * fontScale).sp,
-        lineHeight = (autoLineSp * fontScale * lineSpacingScale).sp,
-        fontFamily = activeFont,
-        textAlign = if (pageNum <= 2) TextAlign.Center else TextAlign.Justify,
-        onTextLayout = { layoutResult = it },
-        modifier = modifier
-            .fillMaxWidth()
-            .alpha(if (hideAyahsForTest) 0.06f else 1f)
-            .pointerInput(pageNum) {
-                detectTapGestures(
-                    onTap = { pos ->
-                        val lr = latestLayout
-                        val ann = latestAnnotated
-                        if (lr != null) {
-                            val offset = lr.getOffsetForPosition(pos).coerceIn(0, ann.length)
-                            val gharibHit = ann.getStringAnnotations("GHARIB", offset, offset).firstOrNull()
-                            if (gharibHit != null) {
-                                val parts = gharibHit.item.split("||", limit = 2)
-                                if (parts.size == 2) {
-                                    latestOnGharibTap(parts[0], parts[1])
-                                    return@detectTapGestures
-                                }
-                            }
-                        }
-                        latestOnPlainTap()
-                    },
-                    onLongPress = { pos ->
-                        val lr = latestLayout
-                        val ann = latestAnnotated
-                        val fracY = (pos.y / size.height.toFloat().coerceAtLeast(1f)).coerceIn(0.08f, 0.92f)
-                        if (lr != null) {
-                            val offset = lr.getOffsetForPosition(pos).coerceIn(0, ann.length)
-                            val ayahHit = ann.getStringAnnotations("AYAH_IDX", offset, offset).firstOrNull()
-                            val idx = ayahHit?.item?.toIntOrNull()
-                                ?: (fracY * latestAyahCount.coerceAtLeast(1)).toInt().coerceIn(0, (latestAyahCount - 1).coerceAtLeast(0))
-                            latestOnLongPress(idx, fracY)
-                        } else {
-                            val idx = (fracY * latestAyahCount.coerceAtLeast(1)).toInt().coerceIn(0, (latestAyahCount - 1).coerceAtLeast(0))
-                            latestOnLongPress(idx, fracY)
-                        }
+    } else {
+        // احتياطي نظيف في حال عدم تضمين أصول QCF2 بعد
+        val fallbackAnn = remember(ayahs, highlightedAyahIdx, isParchment) {
+            buildAnnotatedString {
+                ayahs.forEachIndexed { aIdx, ayah ->
+                    val bg = if (aIdx == highlightedAyahIdx) highlightBg else Color.Unspecified
+                    val clean = SakinaQcf4FontManager.sanitizeFallbackUthmani(ayah.styledText.text)
+                    pushStringAnnotation(tag = "AYAH_IDX", annotation = aIdx.toString())
+                    withStyle(SpanStyle(background = bg)) { append(clean) }
+                    withStyle(SpanStyle(color = endMarkerColor, background = bg, fontWeight = FontWeight.Bold)) {
+                        append(" ۝${SakinaQcf4FontManager.toArabicIndicDigits(ayah.ayahNumber)} ")
                     }
-                )
+                    pop()
+                }
             }
-    )
+        }
+        Column(
+            modifier = modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            if (!surahStartName.isNullOrBlank()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(0.96f)
+                        .height(48.dp)
+                        .padding(bottom = 6.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Image(
+                        painter = painterResource(id = ornateTheme.surahBannerRes),
+                        contentDescription = surahStartName,
+                        contentScale = ContentScale.FillBounds,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                    Text(
+                        text = surahStartName,
+                        color = ornateTheme.textOnCream,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        fontFamily = headingFontFamily,
+                        maxLines = 1
+                    )
+                }
+            }
+            Text(
+                text = fallbackAnn,
+            color = pageTextColor,
+            fontSize = (20f * fontScale).sp,
+            lineHeight = (34f * fontScale * lineSpacingScale).sp,
+            fontFamily = fallbackFontFamily,
+            textAlign = TextAlign.Justify,
+            modifier = modifier
+                .fillMaxWidth()
+                .alpha(if (hideAyahsForTest) 0.06f else 1f)
+                .pointerInput(pageNum) {
+                    detectTapGestures(onTap = { latestOnPlainTap() })
+                }
+            )
+        }
+    }
 }
