@@ -244,6 +244,43 @@ object SakinaQcf4FontManager {
         }
     }
 
+
+    data class OfflineQuranMatch(
+        val pageNum: Int,
+        val ayahNum: Int,
+        val snippet: String
+    )
+
+    suspend fun searchOfflineQuran(ctx: Context, query: String, maxResults: Int = 25): List<OfflineQuranMatch> =
+        withContext(Dispatchers.IO) {
+            val normQ = SakinaGharibDictionary.normalize(query)
+            if (normQ.length < 2) return@withContext emptyList()
+            val results = mutableListOf<OfflineQuranMatch>()
+            for (p in 1..604) {
+                if (results.size >= maxResults) break
+                val lines = loadQcf2Lines(ctx, p) ?: continue
+                // Group words on this page by ayahNum
+                val ayahTexts = LinkedHashMap<Int, StringBuilder>()
+                for (ln in lines) {
+                    for (w in ln) {
+                        if (!w.isEndMarker && w.uthmani.isNotBlank()) {
+                            val sb = ayahTexts.getOrPut(w.ayahNum) { StringBuilder() }
+                            if (sb.isNotEmpty()) sb.append(' ')
+                            sb.append(w.uthmani)
+                        }
+                    }
+                }
+                for ((aNum, sb) in ayahTexts) {
+                    val fullTxt = sb.toString()
+                    if (SakinaGharibDictionary.normalize(fullTxt).contains(normQ)) {
+                        results.add(OfflineQuranMatch(pageNum = p, ayahNum = aNum, snippet = fullTxt.take(95)))
+                        if (results.size >= maxResults) break
+                    }
+                }
+            }
+            results
+        }
+
     fun sanitizeFallbackUthmani(raw: String): String {
         // v93: الحفاظ على الرسم العثماني الصحيح دون تحويل الألف الخنجرية إلى ألف عادية لمنع أي خطأ إملائي
         return raw
@@ -311,7 +348,136 @@ object SakinaGharibDictionary {
         "غاسق" to "الليل إذا أقبل بظلامه الشديد.",
         "النفاثات" to "السواحر اللاتي ينفثن في عقد الخيوط.",
         "الوسواس" to "الشيطان الذي يلقي الوسوسة في الصدور.",
-        "الخناس" to "الذي يتأخر ويختفي عند ذكر الله تعالى."
+        "الخناس" to "الذي يتأخر ويختفي عند ذكر الله تعالى.",
+        "المستقيم" to "الطريق الواضح الذي لا اعوجاج فيه.",
+        "المغضوب" to "من علم الحق وتركه عناداً.",
+        "الضالين" to "من تاهوا عن طريق الحق بجهل.",
+        "خليفه" to "من يخلف غيره في عمارة الأرض وتنفيذ أوامر الله.",
+        "يسفك" to "يريق ويسيل الدماء ظلماً.",
+        "الاسباط" to "أولاد يعقوب عليه السلام وذريتهم.",
+        "بغيا" to "حسداً وظلماً ومجاوزة للحد.",
+        "نكالا" to "عقوبة رادعة وعبرة لمن بعدهم.",
+        "فارض" to "مسنّة كبيرة في السن.",
+        "بكر" to "صغيرة لم تلد بعد.",
+        "عوان" to "متوسطة العمر بين الصغيرة والكبيرة.",
+        "فاقع" to "شديد الصفرة صافٍ يسرّ الناظرين.",
+        "ذلول" to "مذلّلة للعمل والحرث.",
+        "مسلمه" to "سليمة من العيوب.",
+        "شيه" to "لون يخالف سائر لونها.",
+        "تداراتم" to "اختلفتم وتدافعتم التهمة.",
+        "اماني" to "أكاذيب وأباطيل يظنونها حقاً.",
+        "البر" to "اسم جامع لكل أنواع الخير والطاعات.",
+        "الباساء" to "الفقر والشدة في المال.",
+        "الضراء" to "المرض والألم في البدن.",
+        "الباس" to "شدة القتال والخوف.",
+        "القصاص" to "المماثلة في العقوبة عدلاً.",
+        "شطر" to "جهة ونحو.",
+        "سنه" to "نعاس خفيف يسبق النوم.",
+        "القيوم" to "القائم بتدبير شؤون خلقه الدائم الباقي.",
+        "يؤوده" to "يثقله ويعجزه.",
+        "العروه" to "ما يُتمسّك به؛ أي الإسلام والإيمان.",
+        "الطاغوت" to "كل ما عُبد من دون الله وتجاوز به الحد.",
+        "تيمموا" to "تقصدوا وتختاروا.",
+        "خردل" to "نبات له حبّ صغير جداً يُضرب به المثل في الصغر.",
+        "قنطار" to "المال الكثير العظيم.",
+        "محكمات" to "آيات واضحات الدلالة لا لبس فيها.",
+        "متشابهات" to "آيات تحتمل أكثر من معنى يُردّ فهمها للمحكم.",
+        "زيغ" to "ميل عن الحق والهدى.",
+        "ابتغاء" to "طلباً وقصداً.",
+        "تاويله" to "تفسيره وحقيقة ما يؤول إليه.",
+        "القسط" to "العدل التام.",
+        "شفعاء" to "وسطاء يشفعون عند الله.",
+        "رهبانيه" to "تشدّد في العبادة والانقطاع عن الدنيا.",
+        "مهاد" to "فراش ومستقر.",
+        "الالباب" to "العقول السليمة الصافية.",
+        "مقنطره" to "مجموعة بكثرة ومكدّسة.",
+        "المسومه" to "المعلّمة بعلامات الحسن أو الراعية.",
+        "كظيم" to "ممتلئ حزناً وغيظاً يكتمه في صدره.",
+        "تبتئس" to "تحزن وتغتمّ.",
+        "رهط" to "جماعة من الرجال دون العشرة.",
+        "اثيم" to "كثير الإثم والذنب.",
+        "مقيتا" to "حفيظاً ومقتدراً وممدّاً بالأرزاق.",
+        "حصورا" to "ممتنعاً عن الشهوات وعفيفاً.",
+        "جبت" to "السحر وكل ما عُبد من دون الله.",
+        "فتيلا" to "الخيط الدقيق في شق نواة التمرة.",
+        "نقيرا" to "النقطة الصغيرة في ظهر النواة.",
+        "قطمير" to "القشرة الرقيقة المحيطة بنواة التمرة.",
+        "مراغما" to "مهاجراً ومتسعاً في الأرض.",
+        "شح" to "بخل شديد مع حرص.",
+        "النشوز" to "التعالي والترفّع عن أداء الحقوق.",
+        "كلاله" to "من مات وليس له والد ولا ولد.",
+        "بهتان" to "كذب وافتراء عظيم.",
+        "الازلام" to "أقداح الاستقسام التي كان الجاهليون يستشيرونها.",
+        "المنخنقه" to "البهيمة التي ماتت خنقاً.",
+        "الموقوذه" to "التي ضُربت حتى ماتت.",
+        "المترديه" to "التي سقطت من علوّ فماتت.",
+        "النطيحه" to "التي نطحتها أخرى فماتت.",
+        "مخمصه" to "مجاعة شديدة.",
+        "سحت" to "المال الحرام كالرشوة.",
+        "الجوارح" to "الحيوانات والطيور المعلّمة للصيد.",
+        "رجس" to "قذر ونجس معنوي أو حسي.",
+        "اثقالهم" to "أوزارهم وذنوبهم.",
+        "باسط" to "موسّع ومادّ يده.",
+        "تتلى" to "تُقرأ وتُتبع.",
+        "فالق" to "شاقّ ومُخرج (الحب والنوى والإصباح).",
+        "حسبانا" to "بحساب دقيق منضبط.",
+        "مستقر" to "مكان إقامة وثبات.",
+        "مستودع" to "مكان إيداع مؤقت.",
+        "ينعه" to "نضجه وبلوغه أوانه.",
+        "الاعراف" to "سور مرتفع بين الجنة والنار.",
+        "شططا" to "قولاً بعيداً عن الحق ومجاوزاً للحد.",
+        "موبقا" to "مهلكاً وحاجزاً.",
+        "ابابيل" to "جماعات متتابعة متفرقة.",
+        "سجيل" to "طين متحجّر مطبوخ.",
+        "عصف" to "ورق الزرع اليابس المأكول.",
+        "لظى" to "اسم من أسماء النار تتلهب بشدة.",
+        "الحطمه" to "النار التي تحطم كل ما يُلقى فيها.",
+        "سقر" to "اسم من أسماء جهنم.",
+        "الموريات" to "الخيل تخرج الشرر بحوافرها.",
+        "قدحا" to "إخراج النار بصك الحجارة.",
+        "العاديات" to "الخيل المسرعة في الجري.",
+        "ضبحا" to "صوت أنفاس الخيل عند اشتداد العدو.",
+        "كنود" to "جحود لنعم ربه.",
+        "القارعه" to "يوم القيامة الذي يقرع القلوب بأهواله.",
+        "العهن" to "الصوف المصبوغ المنفوش.",
+        "الهاويه" to "النار العميقة التي يهوي فيها أهلها.",
+        "التكاثر" to "التفاخر بكثرة الأموال والأولاد.",
+        "همزه" to "كثير الغيبة والطعن في الناس.",
+        "لمزه" to "كثير العيب والإشارة الساخرة.",
+        "المسغبه" to "المجاعة الشديدة.",
+        "متربه" to "فقر شديد ألصق صاحبه بالتراب.",
+        "العلق" to "الدم الجامد أو العلقة في الرحم.",
+        "الزبانية" to "ملائكة العذاب الشداد.",
+        "الناصيه" to "مقدم الرأس.",
+        "سندع" to "سنستدعي.",
+        "افلا" to "استفهام للتنبيه والتعجب.",
+        "كبد" to "مشقة وتعب ومعاناة.",
+        "النجدين" to "طريق الخير وطريق الشر.",
+        "العقبه" to "الطريق الصعب في الجبل؛ أي الأعمال الصالحة الشاقة.",
+        "ضحاها" to "إشراقها وارتفاعها.",
+        "تلاها" to "تبعها في الطلوع.",
+        "جلاها" to "كشفها وأظهرها.",
+        "يغشاها" to "يغطيها بظلامه.",
+        "دساها" to "أخفاها وأذلها بالمعاصي.",
+        "دمدم" to "أطبق عليهم العذاب وأهلكهم.",
+        "سجى" to "سكن واشتد ظلامه.",
+        "عائلا" to "فقيراً ذا عيال.",
+        "انقض" to "أثقل حتى كاد يسمع له صوت.",
+        "فانصب" to "فاجتهد في العبادة والدعاء.",
+        "رغبه" to "توجّه وطلب.",
+        "مرقوما" to "مكتوباً مسطوراً لا يُزاد فيه ولا يُنقص.",
+        "سجين" to "كتاب جامع لأعمال الفجار في أسفل سافلين.",
+        "عليين" to "كتاب أعمال الأبرار في أعلى عليين.",
+        "الرحيق" to "الخمر الصافية الطيبة في الجنة.",
+        "تسنيم" to "أشرف شراب في الجنة ينزل من علوّ.",
+        "الاخدود" to "الشق العظيم المستطيل في الأرض.",
+        "الطارق" to "النجم الثاقب الذي يظهر ليلاً.",
+        "غثاء" to "هشيماً يابساً متغيراً.",
+        "احوى" to "أسود يابساً بعد خضرته.",
+        "الغاشيه" to "القيامة التي تغشى الناس بأهوالها.",
+        "ضريع" to "نبات شائك مرّ منتن في النار.",
+        "نمارق" to "وسائد مصفوفة.",
+        "زرابي" to "بسط فاخرة مبثوثة."
     )
 
     fun lookup(rawWord: String): String? {
@@ -346,6 +512,8 @@ fun SakinaInteractiveVectorMushafPage(
     headingFontFamily: FontFamily = FontFamily.Default,
     highlightedAyahNumOverride: Int? = null,
     onAyahLongPressWithNum: ((ayahIdx: Int, ayahNum: Int, tapFracY: Float) -> Unit)? = null,
+    revealedHifzAyahs: Set<Int> = emptySet(),
+    onHifzAyahTap: ((ayahNum: Int) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val ctx = LocalContext.current
@@ -369,6 +537,8 @@ fun SakinaInteractiveVectorMushafPage(
         highlightedAyahNumOverride ?: if (highlightedAyahIdx in ayahs.indices) ayahs[highlightedAyahIdx].ayahNumber else -1
     }
     val latestOnLongPressWithNum by rememberUpdatedState(onAyahLongPressWithNum)
+    val latestOnHifzAyahTap by rememberUpdatedState(onHifzAyahTap)
+    val latestHideForTest by rememberUpdatedState(hideAyahsForTest)
 
     val latestOnLongPress by rememberUpdatedState(onAyahLongPress)
     val latestOnNumTap by rememberUpdatedState(onAyahNumberTap)
@@ -380,9 +550,7 @@ fun SakinaInteractiveVectorMushafPage(
     if (activeQcfFont != null && !qcfLines.isNullOrEmpty()) {
         // الوضع الرسمي: محرك QCF V2 بـ 15 سطراً مطابقة حرفياً لمصحف المدينة المنورة
         BoxWithConstraints(
-            modifier = modifier
-                .fillMaxSize()
-                .alpha(if (hideAyahsForTest) 0.06f else 1f)
+            modifier = modifier.fillMaxSize()
         ) {
             val totalLinesCount = qcfLines.size.coerceAtLeast(1)
             val hasBanner = !surahStartName.isNullOrBlank()
@@ -436,11 +604,12 @@ fun SakinaInteractiveVectorMushafPage(
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                 qcfLines.forEachIndexed { lineIdx, lineWords ->
-                    val lineAnnotated = remember(lineWords, highlightedAyahNum, bookmarkedAyahNum, isParchment) {
+                    val lineAnnotated = remember(lineWords, highlightedAyahNum, bookmarkedAyahNum, isParchment, hideAyahsForTest, revealedHifzAyahs) {
                         buildAnnotatedString {
                             lineWords.forEach { w ->
                                 val isHl = w.ayahNum == highlightedAyahNum
                                 val bg = if (isHl) highlightBg else Color.Unspecified
+                                val isWordHidden = hideAyahsForTest && (w.ayahNum !in revealedHifzAyahs)
                                 if (w.isEndMarker) {
                                     val isBm = w.ayahNum == bookmarkedAyahNum
                                     pushStringAnnotation(tag = "AYAH_NUM", annotation = w.ayahNum.toString())
@@ -456,7 +625,16 @@ fun SakinaInteractiveVectorMushafPage(
                                 } else {
                                     val meaning = SakinaGharibDictionary.lookup(w.uthmani)
                                     pushStringAnnotation(tag = "AYAH_N", annotation = w.ayahNum.toString())
-                                    if (meaning != null) {
+                                    if (isWordHidden) {
+                                        withStyle(
+                                            SpanStyle(
+                                                color = Color.Transparent,
+                                                background = if (isParchment) Color(0x140E6B47) else Color(0x22FFFFFF)
+                                            )
+                                        ) {
+                                            append(w.codeV2)
+                                        }
+                                    } else if (meaning != null) {
                                         pushStringAnnotation(tag = "GHARIB", annotation = "${w.uthmani}||$meaning")
                                         withStyle(SpanStyle(color = gharibColor, background = bg)) {
                                             append(w.codeV2)
@@ -503,6 +681,15 @@ fun SakinaInteractiveVectorMushafPage(
                                         if (lr != null && ann.isNotEmpty()) {
                                             val rawOff = lr.getOffsetForPosition(pos)
                                             val safeOff = rawOff.coerceIn(0, (ann.length - 1).coerceAtLeast(0))
+                                            if (latestHideForTest) {
+                                                val hifzAyah = ann.getStringAnnotations("AYAH_N", safeOff, safeOff).firstOrNull()?.item?.toIntOrNull()
+                                                    ?: ann.getStringAnnotations("AYAH_NUM", safeOff, safeOff).firstOrNull()?.item?.toIntOrNull()
+                                                    ?: latestLineWords.firstOrNull()?.ayahNum
+                                                if (hifzAyah != null) {
+                                                    latestOnHifzAyahTap?.invoke(hifzAyah)
+                                                    return@detectTapGestures
+                                                }
+                                            }
                                             val numHit = ann.getStringAnnotations("AYAH_NUM", safeOff, safeOff).firstOrNull()
                                             if (numHit != null) {
                                                 numHit.item.toIntOrNull()?.let { latestOnNumTap(it) }

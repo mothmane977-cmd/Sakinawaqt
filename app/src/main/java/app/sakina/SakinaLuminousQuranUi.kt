@@ -1973,6 +1973,11 @@ private fun QuranMushafReaderContent(
     var selectedAyahNum by remember(state.currentReaderPage) { mutableStateOf<Int?>(null) }
     var activeStudyTab by remember { mutableIntStateOf(0) } // 0 = التفسير، 1 = الإعراب، 2 = أسباب النزول
     var playingSingleAyahLabel by remember { mutableStateOf<String?>(null) }
+    var singleAyahSurahNum by remember { mutableIntStateOf(1) }
+    var singleAyahNum by remember { mutableIntStateOf(1) }
+    var singleAyahRepeat by remember { mutableStateOf(false) }
+    var singleAyahPlaying by remember { mutableStateOf(false) }
+    var revealedHifzAyahs by remember(state.currentReaderPage, hideAyahsForTest) { mutableStateOf<Set<Int>>(emptySet()) }
     var showSearchModal by remember { mutableStateOf(false) }
     DisposableEffect(Unit) {
         onDispose { SakinaSingleAyahAudioPlayer.stop() }
@@ -2373,6 +2378,10 @@ private fun QuranMushafReaderContent(
                                 activeGharibBubble = null
                                 showLongPressDialog = true
                             },
+                            revealedHifzAyahs = revealedHifzAyahs,
+                            onHifzAyahTap = { aNum ->
+                                revealedHifzAyahs = if (aNum in revealedHifzAyahs) revealedHifzAyahs - aNum else revealedHifzAyahs + aNum
+                            },
                             modifier = Modifier.height((viewportH * 0.865f).coerceAtLeast(360.dp))
                         )
                     }
@@ -2721,16 +2730,34 @@ private fun QuranMushafReaderContent(
                         Triple("استماع", R.drawable.ic_bubble_listen) {
                             showLongPressDialog = false
                             val sNum = activeSurahForTr
-                            playingSingleAyahLabel = "جاري تلاوة ${state.currentReaderSurah} : آية $ayahNum"
+                            singleAyahSurahNum = sNum
+                            singleAyahNum = ayahNum
+                            singleAyahPlaying = true
+                            playingSingleAyahLabel = "${state.currentReaderSurah} · آية $ayahNum"
                             scope.launch {
                                 SakinaSingleAyahAudioPlayer.playSingleAyah(
                                     ctx = readerCtx,
                                     surahNumber = sNum,
                                     ayahNumber = ayahNum,
                                     reciterName = state.player.reciterName,
-                                    onComplete = { playingSingleAyahLabel = null },
+                                    onComplete = {
+                                        if (singleAyahRepeat) {
+                                            scope.launch {
+                                                SakinaSingleAyahAudioPlayer.playSingleAyah(
+                                                    ctx = readerCtx,
+                                                    surahNumber = singleAyahSurahNum,
+                                                    ayahNumber = singleAyahNum,
+                                                    reciterName = state.player.reciterName,
+                                                    onComplete = { singleAyahPlaying = false },
+                                                    onError = { singleAyahPlaying = false }
+                                                )
+                                            }
+                                        } else {
+                                            singleAyahPlaying = false
+                                        }
+                                    },
                                     onError = {
-                                        playingSingleAyahLabel = null
+                                        singleAyahPlaying = false
                                         bookmarkToastText = "تعذّر تشغيل صوت الآية — تحقق من الاتصال"
                                     }
                                 )
@@ -3022,43 +3049,208 @@ private fun QuranMushafReaderContent(
             }
         }
 
-        // v96: شريط أنيق مصغّر أثناء تشغيل صوت الآية المحددة فقط
+        // v97: شريط مساعد رشيق لوضع التحفيظ التفاعلي (ميزة العين 👁)
         AnimatedVisibility(
-            visible = playingSingleAyahLabel != null,
-            enter = fadeIn(tween(160)) + slideInVertically(tween(180)) { it / 2 },
+            visible = hideAyahsForTest,
+            enter = fadeIn(tween(150)) + slideInVertically(tween(180)) { it / 2 },
             exit = fadeOut(tween(140)),
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .padding(bottom = 52.dp, start = 24.dp, end = 24.dp)
+                .padding(bottom = 48.dp, start = 20.dp, end = 20.dp)
         ) {
             Row(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(22.dp))
-                    .background(Brush.horizontalGradient(listOf(Color(0xF5072A22), Color(0xF50B3D31))))
-                    .border(1.dp, SakinaLuxuryColors.SoftGoldGlow.copy(alpha = 0.85f), RoundedCornerShape(22.dp))
-                    .clickable {
-                        SakinaSingleAyahAudioPlayer.stop()
-                        playingSingleAyahLabel = null
-                    }
-                    .padding(horizontal = 14.dp, vertical = 7.dp),
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(Color(0xF006241E))
+                    .border(0.9.dp, SakinaLuxuryColors.ChampagneGold.copy(alpha = 0.75f), RoundedCornerShape(20.dp))
+                    .padding(horizontal = 12.dp, vertical = 5.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text("🔊", fontSize = 13.sp)
                 Text(
-                    text = playingSingleAyahLabel ?: "",
-                    color = SakinaLuxuryColors.SoftGoldGlow,
-                    fontSize = 11.5.sp,
-                    fontWeight = FontWeight.Bold,
+                    text = "👁 وضع التحفيظ: المس أي آية لإظهارها",
+                    color = SakinaOrbitalColors.WarmCream,
+                    fontSize = 10.5.sp,
                     fontFamily = bodyFontFamily
                 )
                 Text(
-                    text = "إيقاف ✕",
-                    color = Color(0xFFFFB4A2),
+                    text = "إخفاء الكل",
+                    color = SakinaLuxuryColors.SoftGoldGlow,
                     fontSize = 10.5.sp,
                     fontWeight = FontWeight.Bold,
-                    fontFamily = bodyFontFamily
+                    fontFamily = bodyFontFamily,
+                    modifier = Modifier.clickable { revealedHifzAyahs = emptySet() }
                 )
+            }
+        }
+
+        // v97: المشغّل الصوتي الفاخر للآية المحددة (تشغيل/إيقاف · تكرار للتحفيظ · السابقة/التالية · إخفاء)
+        AnimatedVisibility(
+            visible = playingSingleAyahLabel != null,
+            enter = fadeIn(tween(180)) + slideInVertically(tween(220)) { it / 2 },
+            exit = fadeOut(tween(150)) + slideOutVertically(tween(180)) { it / 2 },
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = 14.dp, start = 14.dp, end = 14.dp)
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(22.dp))
+                    .background(Brush.verticalGradient(listOf(Color(0xFA072B23), Color(0xFA041513))))
+                    .border(1.1.dp, SakinaLuxuryColors.ChampagneGold.copy(alpha = 0.85f), RoundedCornerShape(22.dp))
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "✦ ${playingSingleAyahLabel ?: ""}",
+                        color = SakinaLuxuryColors.SoftGoldGlow,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                        fontFamily = headingFontFamily
+                    )
+                    Text(
+                        text = state.player.reciterName,
+                        color = SakinaOrbitalColors.WarmCream.copy(alpha = 0.82f),
+                        fontSize = 11.sp,
+                        fontFamily = bodyFontFamily,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(Color(0x33D4AF37))
+                            .clickable {
+                                SakinaSingleAyahAudioPlayer.stop()
+                                singleAyahPlaying = false
+                                playingSingleAyahLabel = null
+                            }
+                            .padding(horizontal = 10.dp, vertical = 2.dp)
+                    ) {
+                        Text("▾ إخفاء", color = SakinaLuxuryColors.SoftGoldGlow, fontSize = 10.5.sp, fontWeight = FontWeight.Bold, fontFamily = bodyFontFamily)
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    // الآية السابقة
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(Color(0xAA041815))
+                            .border(0.75.dp, SakinaLuxuryColors.ChampagneGold.copy(alpha = 0.45f), RoundedCornerShape(12.dp))
+                            .clickable {
+                                val prevA = (singleAyahNum - 1).coerceAtLeast(1)
+                                singleAyahNum = prevA
+                                selectedAyahNum = prevA
+                                singleAyahPlaying = true
+                                playingSingleAyahLabel = "${state.currentReaderSurah} · آية $prevA"
+                                scope.launch {
+                                    SakinaSingleAyahAudioPlayer.playSingleAyah(
+                                        ctx = readerCtx,
+                                        surahNumber = singleAyahSurahNum,
+                                        ayahNumber = prevA,
+                                        reciterName = state.player.reciterName,
+                                        onComplete = { singleAyahPlaying = false },
+                                        onError = { singleAyahPlaying = false }
+                                    )
+                                }
+                            }
+                            .padding(horizontal = 10.dp, vertical = 6.dp)
+                    ) {
+                        Text("⏮ السابقة", color = SakinaOrbitalColors.WarmCream, fontSize = 11.sp, fontWeight = FontWeight.Bold, fontFamily = bodyFontFamily)
+                    }
+
+                    // تشغيل / إيقاف
+                    Box(
+                        modifier = Modifier
+                            .size(44.dp)
+                            .clip(CircleShape)
+                            .background(SakinaLuxuryPalette.MetallicGoldButtonBrush)
+                            .clickable {
+                                if (singleAyahPlaying) {
+                                    SakinaSingleAyahAudioPlayer.stop()
+                                    singleAyahPlaying = false
+                                } else {
+                                    singleAyahPlaying = true
+                                    scope.launch {
+                                        SakinaSingleAyahAudioPlayer.playSingleAyah(
+                                            ctx = readerCtx,
+                                            surahNumber = singleAyahSurahNum,
+                                            ayahNumber = singleAyahNum,
+                                            reciterName = state.player.reciterName,
+                                            onComplete = { singleAyahPlaying = false },
+                                            onError = { singleAyahPlaying = false }
+                                        )
+                                    }
+                                }
+                            },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = if (singleAyahPlaying) "⏸" else "▶",
+                            color = Color(0xFF061B17),
+                            fontSize = 17.sp,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                    }
+
+                    // الآية التالية
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(Color(0xAA041815))
+                            .border(0.75.dp, SakinaLuxuryColors.ChampagneGold.copy(alpha = 0.45f), RoundedCornerShape(12.dp))
+                            .clickable {
+                                val nextA = singleAyahNum + 1
+                                singleAyahNum = nextA
+                                selectedAyahNum = nextA
+                                singleAyahPlaying = true
+                                playingSingleAyahLabel = "${state.currentReaderSurah} · آية $nextA"
+                                scope.launch {
+                                    SakinaSingleAyahAudioPlayer.playSingleAyah(
+                                        ctx = readerCtx,
+                                        surahNumber = singleAyahSurahNum,
+                                        ayahNumber = nextA,
+                                        reciterName = state.player.reciterName,
+                                        onComplete = { singleAyahPlaying = false },
+                                        onError = { singleAyahPlaying = false }
+                                    )
+                                }
+                            }
+                            .padding(horizontal = 10.dp, vertical = 6.dp)
+                    ) {
+                        Text("التالية ⏭", color = SakinaOrbitalColors.WarmCream, fontSize = 11.sp, fontWeight = FontWeight.Bold, fontFamily = bodyFontFamily)
+                    }
+
+                    // تكرار الآية للتحفيظ
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(if (singleAyahRepeat) Color(0xFF0E4B3B) else Color(0xAA041815))
+                            .border(0.8.dp, if (singleAyahRepeat) SakinaLuxuryColors.SoftGoldGlow else SakinaLuxuryColors.ChampagneGold.copy(alpha = 0.4f), RoundedCornerShape(12.dp))
+                            .clickable { singleAyahRepeat = !singleAyahRepeat }
+                            .padding(horizontal = 9.dp, vertical = 6.dp)
+                    ) {
+                        Text(
+                            text = if (singleAyahRepeat) "🔁 مفعّل" else "🔁 تكرار",
+                            color = if (singleAyahRepeat) SakinaLuxuryColors.SoftGoldGlow else SakinaOrbitalColors.WarmCream.copy(alpha = 0.8f),
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            fontFamily = bodyFontFamily
+                        )
+                    }
+                }
             }
         }
 
@@ -3224,11 +3416,11 @@ private fun QuranMushafReaderContent(
             }
         }
 
-        // 6. الخيار 2: الدرج الجانبي الزجاجي النحيف (Luxury Side Drawer) لزر ☰ في أعلى يمين الصفحة (v96)
+        // 6. الخيار 2: الدرج الجانبي الزجاجي النحيف (Luxury Side Drawer) ينزلق بنعومة من اليمين بأقسام منظمة (v97)
         AnimatedVisibility(
             visible = showMushafMenuDialog,
-            enter = fadeIn(tween(160)),
-            exit = fadeOut(tween(150)),
+            enter = fadeIn(tween(180)) + slideInHorizontally(tween(240)) { it / 2 },
+            exit = fadeOut(tween(150)) + slideOutHorizontally(tween(200)) { it / 2 },
             modifier = Modifier.fillMaxSize()
         ) {
             Box(
@@ -3329,37 +3521,54 @@ private fun QuranMushafReaderContent(
 
                     HorizontalDivider(color = SakinaLuxuryColors.ChampagneGold.copy(alpha = 0.25f), thickness = 0.7.dp)
 
-                    // خيارات التنقل والمظهر والتصفح بتصميم موحّد راقٍ
+                    // أقسام منظمة: التنقل · المظهر · التصفح (v97)
                     Column(
                         modifier = Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()),
                         verticalArrangement = Arrangement.spacedBy(7.dp)
                     ) {
-                        val drawerItems: List<Pair<Triple<String, String, String>, () -> Unit>> = listOf(
-                            Triple("📚", "فهرس السور والأجزاء", "الرجوع إلى الفهرس") to { showMushafMenuDialog = false; onCloseReader() },
-                            Triple("🔍", "البحث في المصحف", "بالكلمة أو السورة أو الصفحة") to { showMushafMenuDialog = false; showSearchModal = true },
-                            Triple("🔖", "العلامات المرجعية", "عرض وحفظ العلامات") to { showMushafMenuDialog = false; showBookmarks10Dialog = true },
-                            Triple("📖", "تبديل الرواية", if (state.riwayah == QuranRiwayah.HAFS) "الحالية: حفص ← ورش" else "الحالية: ورش ← حفص") to { showMushafMenuDialog = false; onRiwayahToggle() },
-                            Triple("🌙", "مظهر الصفحة", if (isParchment) "التبديل إلى الوضع الليلي" else "التبديل إلى الورق الكريمي") to { showMushafMenuDialog = false; onToggleReaderTheme() },
-                            Triple("↕", "وضع التصفح", if (isVerticalScrollMode) "التبديل إلى تقليب أفقي" else "التبديل إلى تمرير عمودي") to { showMushafMenuDialog = false; isVerticalScrollMode = !isVerticalScrollMode },
-                            Triple("⚙", "إعدادات الخط والعرض", "حجم الخط، السطوع، التمرير") to { showMushafMenuDialog = false; showDisplayDialog = true }
+                        val sections: List<Pair<String, List<Pair<Triple<String, String, String>, () -> Unit>>>> = listOf(
+                            "التنقل" to listOf(
+                                Triple("📚", "فهرس السور والأجزاء", "الرجوع إلى الفهرس") to { showMushafMenuDialog = false; onCloseReader() },
+                                Triple("🔍", "البحث الشامل", "كلمة، آية، سورة، جزء، حزب") to { showMushafMenuDialog = false; showSearchModal = true },
+                                Triple("🔖", "العلامات المرجعية", "عرض وحفظ العلامات") to { showMushafMenuDialog = false; showBookmarks10Dialog = true }
+                            ),
+                            "المظهر" to listOf(
+                                Triple("🌙", "مظهر الصفحة", if (isParchment) "التبديل إلى الوضع الليلي" else "التبديل إلى الورق الكريمي") to { showMushafMenuDialog = false; onToggleReaderTheme() },
+                                Triple("⚙", "إعدادات الخط والعرض", "حجم الخط، السطوع، التمرير") to { showMushafMenuDialog = false; showDisplayDialog = true }
+                            ),
+                            "التصفح" to listOf(
+                                Triple("📖", "تبديل الرواية", if (state.riwayah == QuranRiwayah.HAFS) "الحالية: حفص ← ورش" else "الحالية: ورش ← حفص") to { showMushafMenuDialog = false; onRiwayahToggle() },
+                                Triple("↕", "وضع التصفح", if (isVerticalScrollMode) "التبديل إلى تقليب أفقي" else "التبديل إلى تمرير عمودي") to { showMushafMenuDialog = false; isVerticalScrollMode = !isVerticalScrollMode },
+                                Triple("👁", "وضع التحفيظ", if (hideAyahsForTest) "إظهار جميع الآيات" else "إخفاء الآيات للتسميع") to { showMushafMenuDialog = false; hideAyahsForTest = !hideAyahsForTest }
+                            )
                         )
-                        drawerItems.forEach { (meta, action) ->
-                            val (icon, title, sub) = meta
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(13.dp))
-                                    .background(Color(0xAA041815))
-                                    .border(0.75.dp, SakinaLuxuryColors.ChampagneGold.copy(alpha = 0.38f), RoundedCornerShape(13.dp))
-                                    .clickable(onClick = action)
-                                    .padding(horizontal = 11.dp, vertical = 9.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp)
-                            ) {
-                                Text(icon, fontSize = 15.sp)
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(title, color = SakinaLuxuryColors.SoftGoldGlow, fontSize = 12.5.sp, fontWeight = FontWeight.Bold, fontFamily = headingFontFamily)
-                                    Text(sub, color = SakinaOrbitalColors.WarmCream.copy(alpha = 0.72f), fontSize = 10.5.sp, fontFamily = bodyFontFamily)
+                        sections.forEach { (secTitle, secItems) ->
+                            Text(
+                                text = "◆ $secTitle",
+                                color = SakinaLuxuryColors.ChampagneGold,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                fontFamily = headingFontFamily,
+                                modifier = Modifier.padding(top = 4.dp)
+                            )
+                            secItems.forEach { (meta, action) ->
+                                val (icon, title, sub) = meta
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(13.dp))
+                                        .background(Color(0xAA041815))
+                                        .border(0.75.dp, SakinaLuxuryColors.ChampagneGold.copy(alpha = 0.38f), RoundedCornerShape(13.dp))
+                                        .clickable { action() }
+                                        .padding(horizontal = 11.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    Text(icon, fontSize = 14.5.sp)
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(title, color = SakinaLuxuryColors.SoftGoldGlow, fontSize = 12.sp, fontWeight = FontWeight.Bold, fontFamily = headingFontFamily)
+                                        Text(sub, color = SakinaOrbitalColors.WarmCream.copy(alpha = 0.72f), fontSize = 10.sp, fontFamily = bodyFontFamily)
+                                    }
                                 }
                             }
                         }
@@ -5153,7 +5362,7 @@ private fun SakinaSingleAyahTafsirPanel(
 }
 
 // ============================================================================
-// نافذة البحث الفعلي في المصحف بالكلمة أو السورة أو رقم الصفحة (v96)
+// نافذة البحث الشامل الأوفلاين 100% في المصحف (كلمة · آية · سورة · جزء · حزب · صفحة — v97)
 // ============================================================================
 private data class QuranSearchHit(
     val title: String,
@@ -5169,8 +5378,10 @@ private fun SakinaMushafSearchDialog(
     onJumpToPage: (Int) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val ctx = LocalContext.current
     var query by remember { mutableStateOf("") }
-    var onlineHits by remember { mutableStateOf<List<QuranSearchHit>>(emptyList()) }
+    var searchTab by remember { mutableIntStateOf(0) } // 0 = الكل/آيات، 1 = أجزاء (30)، 2 = أحزاب (60)
+    var offlineAyahHits by remember { mutableStateOf<List<QuranSearchHit>>(emptyList()) }
     var isSearching by remember { mutableStateOf(false) }
 
     val localSurahHits = remember(query, surahs) {
@@ -5186,58 +5397,27 @@ private fun SakinaMushafSearchDialog(
     }
 
     val directPage = query.trim().toIntOrNull()?.takeIf { it in 1..604 }
+    val directJuz = Regex("(?:جزء|الجزء)\\s*(\\d+)").find(query.trim())?.groupValues?.getOrNull(1)?.toIntOrNull()?.takeIf { it in 1..30 }
+    val directHizb = Regex("(?:حزب|الحزب)\\s*(\\d+)").find(query.trim())?.groupValues?.getOrNull(1)?.toIntOrNull()?.takeIf { it in 1..60 }
 
-    LaunchedEffect(query) {
+    LaunchedEffect(query, searchTab) {
         val q = query.trim()
-        if (q.length < 2 || directPage != null) {
-            onlineHits = emptyList()
+        if (searchTab != 0 || q.length < 2 || directPage != null || directJuz != null || directHizb != null) {
+            offlineAyahHits = emptyList()
             isSearching = false
             return@LaunchedEffect
         }
         isSearching = true
-        delay(350L)
-        val hits = withContext(Dispatchers.IO) {
-            try {
-                val enc = URLEncoder.encode(q, "UTF-8")
-                val url = "https://api.quran.com/api/v4/search?q=$enc&size=15&language=ar"
-                val conn = (URL(url).openConnection() as HttpURLConnection).apply {
-                    connectTimeout = 10_000
-                    readTimeout = 12_000
-                    setRequestProperty("User-Agent", "NurQunoot-Search/96")
-                }
-                if (conn.responseCode in 200..299) {
-                    val raw = conn.inputStream.bufferedReader().use { it.readText() }
-                    conn.disconnect()
-                    val arr = org.json.JSONObject(raw).optJSONObject("search")?.optJSONArray("results")
-                    val list = mutableListOf<QuranSearchHit>()
-                    if (arr != null) {
-                        for (i in 0 until arr.length()) {
-                            val o = arr.getJSONObject(i)
-                            val vk = o.optString("verse_key", "1:1")
-                            val sNum = vk.substringBefore(":").toIntOrNull() ?: 1
-                            val aNum = vk.substringAfter(":").toIntOrNull() ?: 1
-                            val txt = o.optString("text", "").replace(Regex("<[^>]+>"), "")
-                            val sItem = surahs.firstOrNull { it.number == sNum }
-                            val approxPage = sItem?.startPage ?: 1
-                            list.add(
-                                QuranSearchHit(
-                                    title = "${sItem?.arabicName ?: "سورة $sNum"} · آية $aNum",
-                                    snippet = txt.take(90),
-                                    pageNumber = approxPage
-                                )
-                            )
-                        }
-                    }
-                    list
-                } else {
-                    conn.disconnect()
-                    emptyList()
-                }
-            } catch (_: Exception) {
-                emptyList()
-            }
+        delay(220L)
+        val matches = SakinaQcf4FontManager.searchOfflineQuran(ctx, q, maxResults = 25)
+        offlineAyahHits = matches.map { m ->
+            val sName = surahs.lastOrNull { it.startPage <= m.pageNum }?.arabicName ?: "صفحة ${m.pageNum}"
+            QuranSearchHit(
+                title = "$sName · آية ${m.ayahNum} (ص ${m.pageNum})",
+                snippet = m.snippet,
+                pageNumber = m.pageNum
+            )
         }
-        onlineHits = hits
         isSearching = false
     }
 
@@ -5245,79 +5425,186 @@ private fun SakinaMushafSearchDialog(
         onDismissRequest = onDismiss,
         containerColor = Color(0xFF061E1B),
         title = {
-            Text("🔍 البحث في المصحف", color = SakinaLuxuryColors.SoftGoldGlow, fontSize = 15.5.sp, fontWeight = FontWeight.Bold, fontFamily = headingFontFamily)
+            Text("🔍 البحث الشامل في المصحف", color = SakinaLuxuryColors.SoftGoldGlow, fontSize = 15.sp, fontWeight = FontWeight.Bold, fontFamily = headingFontFamily)
         },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                // تبويبات البحث: آيات وسور | الأجزاء (30) | الأحزاب (60)
                 Row(
-                    verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
+                        .clip(RoundedCornerShape(11.dp))
                         .background(Color(0xFF041413))
-                        .border(0.9.dp, SakinaLuxuryColors.ChampagneGold.copy(alpha = 0.65f), RoundedCornerShape(12.dp))
-                        .padding(horizontal = 10.dp, vertical = 9.dp)
+                        .border(0.75.dp, SakinaLuxuryColors.ChampagneGold.copy(alpha = 0.45f), RoundedCornerShape(11.dp))
+                        .padding(3.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    BasicTextField(
-                        value = query,
-                        onValueChange = { query = it },
-                        singleLine = true,
-                        textStyle = TextStyle(color = SakinaOrbitalColors.WarmCream, fontSize = 13.sp, fontFamily = bodyFontFamily),
-                        cursorBrush = SolidColor(SakinaLuxuryColors.SoftGoldGlow),
-                        modifier = Modifier.weight(1f),
-                        decorationBox = { inner ->
-                            if (query.isEmpty()) {
-                                Text("ابحث بكلمة في الآيات، أو اسم السورة، أو رقم الصفحة...", color = SakinaOrbitalColors.WarmCream.copy(alpha = 0.45f), fontSize = 11.5.sp, fontFamily = bodyFontFamily)
-                            }
-                            inner()
+                    listOf("آيات وسور", "الأجزاء (30)", "الأحزاب (60)").forEachIndexed { idx, lbl ->
+                        val sel = searchTab == idx
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(if (sel) Color(0xFF0E4B3B) else Color.Transparent)
+                                .clickable { searchTab = idx }
+                                .padding(vertical = 5.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = lbl,
+                                color = if (sel) SakinaLuxuryColors.SoftGoldGlow else SakinaOrbitalColors.WarmCream.copy(alpha = 0.75f),
+                                fontSize = 10.5.sp,
+                                fontWeight = if (sel) FontWeight.Bold else FontWeight.Normal,
+                                fontFamily = bodyFontFamily,
+                                maxLines = 1
+                            )
                         }
-                    )
-                    if (query.isNotEmpty()) {
-                        Text("✕", color = SakinaLuxuryColors.SoftGoldGlow, fontSize = 12.sp, modifier = Modifier.clickable { query = "" }.padding(start = 6.dp))
                     }
                 }
 
-                if (directPage != null) {
-                    Box(
+                if (searchTab == 0) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(11.dp))
-                            .background(Color(0xFF0E4B3B))
-                            .border(0.8.dp, SakinaLuxuryColors.SoftGoldGlow, RoundedCornerShape(11.dp))
-                            .clickable { onJumpToPage(directPage) }
-                            .padding(horizontal = 12.dp, vertical = 8.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(Color(0xFF041413))
+                            .border(0.9.dp, SakinaLuxuryColors.ChampagneGold.copy(alpha = 0.65f), RoundedCornerShape(12.dp))
+                            .padding(horizontal = 10.dp, vertical = 9.dp)
                     ) {
-                        Text("✦ انتقال مباشر إلى صفحة $directPage", color = SakinaLuxuryColors.SoftGoldGlow, fontSize = 12.sp, fontWeight = FontWeight.Bold, fontFamily = bodyFontFamily)
+                        BasicTextField(
+                            value = query,
+                            onValueChange = { query = it },
+                            singleLine = true,
+                            textStyle = TextStyle(color = SakinaOrbitalColors.WarmCream, fontSize = 13.sp, fontFamily = bodyFontFamily),
+                            cursorBrush = SolidColor(SakinaLuxuryColors.SoftGoldGlow),
+                            modifier = Modifier.weight(1f),
+                            decorationBox = { inner ->
+                                if (query.isEmpty()) {
+                                    Text("كلمة، آية، سورة، جزء 5، حزب 12، أو صفحة...", color = SakinaOrbitalColors.WarmCream.copy(alpha = 0.45f), fontSize = 11.sp, fontFamily = bodyFontFamily)
+                                }
+                                inner()
+                            }
+                        )
+                        if (query.isNotEmpty()) {
+                            Text("✕", color = SakinaLuxuryColors.SoftGoldGlow, fontSize = 12.sp, modifier = Modifier.clickable { query = "" }.padding(start = 6.dp))
+                        }
                     }
-                }
 
-                if (isSearching) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        CircularProgressIndicator(color = SakinaLuxuryColors.SoftGoldGlow, strokeWidth = 2.dp, modifier = Modifier.size(15.dp))
-                        Text("جاري البحث في آيات القرآن...", color = SakinaOrbitalColors.WarmCream.copy(alpha = 0.8f), fontSize = 11.5.sp, fontFamily = bodyFontFamily)
+                    if (directPage != null) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(11.dp))
+                                .background(Color(0xFF0E4B3B))
+                                .border(0.8.dp, SakinaLuxuryColors.SoftGoldGlow, RoundedCornerShape(11.dp))
+                                .clickable { onJumpToPage(directPage) }
+                                .padding(horizontal = 12.dp, vertical = 8.dp)
+                        ) {
+                            Text("✦ انتقال مباشر إلى صفحة $directPage", color = SakinaLuxuryColors.SoftGoldGlow, fontSize = 12.sp, fontWeight = FontWeight.Bold, fontFamily = bodyFontFamily)
+                        }
                     }
-                }
+                    if (directJuz != null) {
+                        val jPage = if (directJuz == 1) 1 else ((directJuz - 1) * 20 + 2).coerceIn(1, 604)
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(11.dp))
+                                .background(Color(0xFF0E4B3B))
+                                .border(0.8.dp, SakinaLuxuryColors.SoftGoldGlow, RoundedCornerShape(11.dp))
+                                .clickable { onJumpToPage(jPage) }
+                                .padding(horizontal = 12.dp, vertical = 8.dp)
+                        ) {
+                            Text("✦ انتقال إلى الجزء $directJuz (ص $jPage)", color = SakinaLuxuryColors.SoftGoldGlow, fontSize = 12.sp, fontWeight = FontWeight.Bold, fontFamily = bodyFontFamily)
+                        }
+                    }
+                    if (directHizb != null) {
+                        val hPage = if (directHizb == 1) 1 else ((directHizb - 1) * 10 + 2).coerceIn(1, 604)
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(11.dp))
+                                .background(Color(0xFF0E4B3B))
+                                .border(0.8.dp, SakinaLuxuryColors.SoftGoldGlow, RoundedCornerShape(11.dp))
+                                .clickable { onJumpToPage(hPage) }
+                                .padding(horizontal = 12.dp, vertical = 8.dp)
+                        ) {
+                            Text("✦ انتقال إلى الحزب $directHizb (ص $hPage)", color = SakinaLuxuryColors.SoftGoldGlow, fontSize = 12.sp, fontWeight = FontWeight.Bold, fontFamily = bodyFontFamily)
+                        }
+                    }
 
-                val combined = localSurahHits + onlineHits
-                if (combined.isNotEmpty()) {
+                    if (isSearching) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            CircularProgressIndicator(color = SakinaLuxuryColors.SoftGoldGlow, strokeWidth = 2.dp, modifier = Modifier.size(15.dp))
+                            Text("جاري البحث أوفلاين في آيات المصحف...", color = SakinaOrbitalColors.WarmCream.copy(alpha = 0.8f), fontSize = 11.5.sp, fontFamily = bodyFontFamily)
+                        }
+                    }
+
+                    val combined = localSurahHits + offlineAyahHits
+                    if (combined.isNotEmpty()) {
+                        LazyColumn(
+                            modifier = Modifier.fillMaxWidth().heightIn(max = 240.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            items(combined) { hit ->
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(11.dp))
+                                        .background(Color(0xAA041815))
+                                        .border(0.7.dp, SakinaLuxuryColors.ChampagneGold.copy(alpha = 0.4f), RoundedCornerShape(11.dp))
+                                        .clickable { onJumpToPage(hit.pageNumber) }
+                                        .padding(horizontal = 10.dp, vertical = 7.dp)
+                                ) {
+                                    Text(hit.title, color = SakinaLuxuryColors.SoftGoldGlow, fontSize = 12.sp, fontWeight = FontWeight.Bold, fontFamily = headingFontFamily)
+                                    if (hit.snippet.isNotBlank()) {
+                                        Text(hit.snippet, color = SakinaOrbitalColors.WarmCream.copy(alpha = 0.85f), fontSize = 11.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, fontFamily = bodyFontFamily)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                } else if (searchTab == 1) {
                     LazyColumn(
-                        modifier = Modifier.fillMaxWidth().heightIn(max = 240.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                        modifier = Modifier.fillMaxWidth().heightIn(max = 260.dp),
+                        verticalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
-                        items(combined) { hit ->
-                            Column(
+                        items((1..30).toList()) { j ->
+                            val jPage = if (j == 1) 1 else ((j - 1) * 20 + 2).coerceIn(1, 604)
+                            Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(11.dp))
+                                    .clip(RoundedCornerShape(10.dp))
                                     .background(Color(0xAA041815))
-                                    .border(0.7.dp, SakinaLuxuryColors.ChampagneGold.copy(alpha = 0.4f), RoundedCornerShape(11.dp))
-                                    .clickable { onJumpToPage(hit.pageNumber) }
-                                    .padding(horizontal = 10.dp, vertical = 7.dp)
+                                    .border(0.7.dp, SakinaLuxuryColors.ChampagneGold.copy(alpha = 0.35f), RoundedCornerShape(10.dp))
+                                    .clickable { onJumpToPage(jPage) }
+                                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween
                             ) {
-                                Text(hit.title, color = SakinaLuxuryColors.SoftGoldGlow, fontSize = 12.sp, fontWeight = FontWeight.Bold, fontFamily = headingFontFamily)
-                                if (hit.snippet.isNotBlank()) {
-                                    Text(hit.snippet, color = SakinaOrbitalColors.WarmCream.copy(alpha = 0.85f), fontSize = 11.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, fontFamily = bodyFontFamily)
-                                }
+                                Text("الجزء $j", color = SakinaLuxuryColors.SoftGoldGlow, fontSize = 12.5.sp, fontWeight = FontWeight.Bold, fontFamily = headingFontFamily)
+                                Text("صفحة $jPage", color = SakinaOrbitalColors.WarmCream.copy(alpha = 0.78f), fontSize = 11.sp, fontFamily = bodyFontFamily)
+                            }
+                        }
+                    }
+                } else {
+                    LazyColumn(
+                        modifier = Modifier.fillMaxWidth().heightIn(max = 260.dp),
+                        verticalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        items((1..60).toList()) { h ->
+                            val hPage = if (h == 1) 1 else ((h - 1) * 10 + 2).coerceIn(1, 604)
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(Color(0xAA041815))
+                                    .border(0.7.dp, SakinaLuxuryColors.ChampagneGold.copy(alpha = 0.35f), RoundedCornerShape(10.dp))
+                                    .clickable { onJumpToPage(hPage) }
+                                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text("الحزب $h", color = SakinaLuxuryColors.SoftGoldGlow, fontSize = 12.5.sp, fontWeight = FontWeight.Bold, fontFamily = headingFontFamily)
+                                Text("صفحة $hPage", color = SakinaOrbitalColors.WarmCream.copy(alpha = 0.78f), fontSize = 11.sp, fontFamily = bodyFontFamily)
                             }
                         }
                     }
