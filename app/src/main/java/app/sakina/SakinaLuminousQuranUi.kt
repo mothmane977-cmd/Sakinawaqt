@@ -3334,16 +3334,17 @@ private fun QuranMushafReaderContent(
                         modifier = Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()),
                         verticalArrangement = Arrangement.spacedBy(7.dp)
                     ) {
-                        val drawerItems = listOf(
-                            Triple("📚", "فهرس السور والأجزاء", "الرجوع إلى الفهرس") { showMushafMenuDialog = false; onCloseReader() },
-                            Triple("🔍", "البحث في المصحف", "بالكلمة أو السورة أو الصفحة") { showMushafMenuDialog = false; showSearchModal = true },
-                            Triple("🔖", "العلامات المرجعية", "عرض وحفظ العلامات") { showMushafMenuDialog = false; showBookmarks10Dialog = true },
-                            Triple("📖", "تبديل الرواية", if (state.riwayah == QuranRiwayah.HAFS) "الحالية: حفص ← ورش" else "الحالية: ورش ← حفص") { showMushafMenuDialog = false; onRiwayahToggle() },
-                            Triple("🌙", "مظهر الصفحة", if (isParchment) "التبديل إلى الوضع الليلي" else "التبديل إلى الورق الكريمي") { showMushafMenuDialog = false; onToggleReaderTheme() },
-                            Triple("↕", "وضع التصفح", if (isVerticalScrollMode) "التبديل إلى تقليب أفقي" else "التبديل إلى تمرير عمودي") { showMushafMenuDialog = false; isVerticalScrollMode = !isVerticalScrollMode },
-                            Triple("⚙", "إعدادات الخط والعرض", "حجم الخط، السطوع، التمرير") { showMushafMenuDialog = false; showDisplayDialog = true }
+                        val drawerItems: List<Pair<Triple<String, String, String>, () -> Unit>> = listOf(
+                            Triple("📚", "فهرس السور والأجزاء", "الرجوع إلى الفهرس") to { showMushafMenuDialog = false; onCloseReader() },
+                            Triple("🔍", "البحث في المصحف", "بالكلمة أو السورة أو الصفحة") to { showMushafMenuDialog = false; showSearchModal = true },
+                            Triple("🔖", "العلامات المرجعية", "عرض وحفظ العلامات") to { showMushafMenuDialog = false; showBookmarks10Dialog = true },
+                            Triple("📖", "تبديل الرواية", if (state.riwayah == QuranRiwayah.HAFS) "الحالية: حفص ← ورش" else "الحالية: ورش ← حفص") to { showMushafMenuDialog = false; onRiwayahToggle() },
+                            Triple("🌙", "مظهر الصفحة", if (isParchment) "التبديل إلى الوضع الليلي" else "التبديل إلى الورق الكريمي") to { showMushafMenuDialog = false; onToggleReaderTheme() },
+                            Triple("↕", "وضع التصفح", if (isVerticalScrollMode) "التبديل إلى تقليب أفقي" else "التبديل إلى تمرير عمودي") to { showMushafMenuDialog = false; isVerticalScrollMode = !isVerticalScrollMode },
+                            Triple("⚙", "إعدادات الخط والعرض", "حجم الخط، السطوع، التمرير") to { showMushafMenuDialog = false; showDisplayDialog = true }
                         )
-                        drawerItems.forEach { (icon, title, sub, action) ->
+                        drawerItems.forEach { (meta, action) ->
+                            val (icon, title, sub) = meta
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
