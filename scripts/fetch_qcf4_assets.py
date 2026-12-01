@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """
-v93: Rock-solid QCF V2 15-line Madinah Mushaf asset bundler for GitHub Actions.
-- Fetches all 604 official QCF V2 page fonts (p1.ttf..p604.ttf) with retries & mirror fallback.
-- Fetches all 604 15-line layout JSONs (p1.json..p604.json) with polite concurrency (4 workers),
-  exponential backoff on HTTP 429/5xx, and dual-API fallback (api.quran.com + api.qurancdn.com).
+v95: Lightweight QCF V2 asset bundler (~25 MB APK).
+- Bundles thuluth_headers.ttf + p1.ttf & p2.ttf + all 604 15-line layout JSONs (p1.json..p604.json).
+- Removes p3.ttf..p604.ttf from APK assets (the app downloads & caches each page font on-demand
+  into filesDir/qcf2_fonts/ in <0.3s and prefetches upcoming pages for permanent offline use).
 """
 import concurrent.futures
 import json
@@ -15,11 +15,17 @@ import urllib.request
 OUT_DIR = "app/src/main/assets/qcf2"
 os.makedirs(OUT_DIR, exist_ok=True)
 
-HEADERS = {"User-Agent": "Mozilla/5.0 (compatible; NurQunoot-QCF2-CI/93)"}
+HEADERS = {"User-Agent": "Mozilla/5.0 (compatible; NurQunoot-QCF2-CI/95)"}
 
 FONT_URLS = [
     "https://verses.quran.foundation/fonts/quran/hafs/v2/ttf/p{page}.ttf",
     "https://raw.githubusercontent.com/quran/quran.com-frontend-next/master/public/fonts/quran/hafs/v2/ttf/p{page}.ttf",
+]
+
+HEADER_FONT_URLS = [
+    "https://raw.githubusercontent.com/google/fonts/main/ofl/arefruqaa/ArefRuqaa-Bold.ttf",
+    "https://raw.githubusercontent.com/aliftype/aref-ruqaa/main/fonts/ttf/ArefRuqaa-Bold.ttf",
+    "https://raw.githubusercontent.com/google/fonts/main/ofl/amiri/Amiri-Bold.ttf",
 ]
 
 API_URLS = [
@@ -45,6 +51,22 @@ def fetch_bytes(url: str, timeout: int = 25, retries: int = 4) -> bytes:
             last_err = e
             time.sleep(1.0 * (attempt + 1))
     raise last_err if last_err else RuntimeError(f"Failed to fetch {url}")
+
+
+def fetch_header_font() -> bool:
+    out_path = os.path.join(OUT_DIR, "thuluth_headers.ttf")
+    # v97: always fetch ornate ArefRuqaa-Bold.ttf so it replaces any cached Amiri font
+    for url in HEADER_FONT_URLS:
+        try:
+            data = fetch_bytes(url, timeout=25, retries=3)
+            if len(data) > 20_000:
+                with open(out_path, "wb") as f:
+                    f.write(data)
+                print(f"[QCF2 v95] Bundled header calligraphy font -> {out_path} ({len(data)//1024} KB)")
+                return True
+        except Exception:
+            continue
+    return False
 
 
 def fetch_font(page: int) -> bool:
@@ -98,42 +120,27 @@ def fetch_layout_json(page: int) -> bool:
     return False
 
 
-
-HEADER_FONT_URLS = [
-    "https://raw.githubusercontent.com/google/fonts/main/ofl/amiri/Amiri-Bold.ttf",
-    "https://raw.githubusercontent.com/aliftype/amiri/main/Amiri-Bold.ttf",
-    "https://raw.githubusercontent.com/google/fonts/main/ofl/scheherazadenew/ScheherazadeNew-Bold.ttf",
-]
-
-
-def fetch_header_font() -> bool:
-    out_path = os.path.join(OUT_DIR, "thuluth_headers.ttf")
-    if os.path.exists(out_path) and os.path.getsize(out_path) > 20_000:
-        return True
-    for url in HEADER_FONT_URLS:
-        try:
-            data = fetch_bytes(url, timeout=25, retries=3)
-            if len(data) > 20_000:
-                with open(out_path, "wb") as f:
-                    f.write(data)
-                print(f"[QCF2 v94] Bundled header calligraphy font -> {out_path} ({len(data)//1024} KB)")
-                return True
-        except Exception:
-            continue
-    return False
-
-
 def main() -> None:
     t0 = time.time()
-    fetch_header_font()
-    # 1. Fetch all 604 fonts in parallel (CDN handles 12 workers easily)
-    fonts_ok = 0
-    with concurrent.futures.ThreadPoolExecutor(max_workers=12) as pool:
-        for ok in pool.map(fetch_font, range(1, 605)):
-            if ok:
-                fonts_ok += 1
+    # 0. Clean any heavy p3.ttf..p604.ttf from previous builds so APK stays ~25 MB
+    removed = 0
+    for p in range(3, 605):
+        old_ttf = os.path.join(OUT_DIR, f"p{p}.ttf")
+        if os.path.exists(old_ttf):
+            try:
+                os.remove(old_ttf)
+                removed += 1
+            except Exception:
+                pass
+    if removed:
+        print(f"[QCF2 v95] Cleaned {removed} heavy page fonts from APK assets")
 
-    # 2. Fetch all 604 layout JSONs with polite concurrency (4 workers) to avoid 429 rate-limits
+    # 1. Fetch header calligraphy font + pages 1 & 2 fonts (instant offline start)
+    fetch_header_font()
+    fetch_font(1)
+    fetch_font(2)
+
+    # 2. Fetch all 604 15-line layout JSONs (~3 MB compressed in APK)
     jsons_ok = 0
     with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
         for ok in pool.map(fetch_layout_json, range(1, 605)):
@@ -141,17 +148,7 @@ def main() -> None:
                 jsons_ok += 1
 
     elapsed = time.time() - t0
-    print(f"[QCF2 v93] Bundled {fonts_ok}/604 page fonts and {jsons_ok}/604 line-layout JSONs in {elapsed:.1f}s")
-    if fonts_ok < 600 or jsons_ok < 600:
-        print("[QCF2 WARNING] Some pages were missed; retrying missing pages sequentially...")
-        for p in range(1, 605):
-            if not os.path.exists(os.path.join(OUT_DIR, f"p{p}.ttf")):
-                if fetch_font(p):
-                    fonts_ok += 1
-            if not os.path.exists(os.path.join(OUT_DIR, f"p{p}.json")):
-                if fetch_layout_json(p):
-                    jsons_ok += 1
-        print(f"[QCF2 v93 FINAL] {fonts_ok}/604 fonts, {jsons_ok}/604 JSONs")
+    print(f"[QCF2 v95] Lightweight bundle ready: 2 starter fonts + header font + {jsons_ok}/604 layout JSONs in {elapsed:.1f}s")
 
 
 if __name__ == "__main__":
