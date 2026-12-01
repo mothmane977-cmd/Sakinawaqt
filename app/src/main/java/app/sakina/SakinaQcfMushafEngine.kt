@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -111,6 +112,21 @@ data class QcfWordGlyph(
  */
 object SakinaQcf4FontManager {
     private val fontCache = mutableMapOf<Int, FontFamily>()
+    private var headerFontCache: FontFamily? = null
+
+    fun loadHeaderCalligraphyFont(ctx: Context, fallback: FontFamily): FontFamily {
+        headerFontCache?.let { return it }
+        return try {
+            val tf = Typeface.createFromAsset(ctx.assets, "qcf2/thuluth_headers.ttf")
+            if (tf != null) {
+                val ff = FontFamily(tf)
+                headerFontCache = ff
+                ff
+            } else fallback
+        } catch (_: Exception) {
+            fallback
+        }
+    }
     private val linesCache = mutableMapOf<Int, List<List<QcfWordGlyph>>>()
 
     fun loadQcf2Font(ctx: Context, pageNum: Int): FontFamily? {
@@ -263,6 +279,8 @@ fun SakinaInteractiveVectorMushafPage(
     ornateTheme: MushafOrnateTheme = MushafOrnateTheme.EMERALD,
     surahStartName: String? = null,
     headingFontFamily: FontFamily = FontFamily.Default,
+    highlightedAyahNumOverride: Int? = null,
+    onAyahLongPressWithNum: ((ayahIdx: Int, ayahNum: Int, tapFracY: Float) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val ctx = LocalContext.current
@@ -274,9 +292,10 @@ fun SakinaInteractiveVectorMushafPage(
     val bookmarkedEndColor = Color(0xFFD4AF37)
     val highlightBg = if (isParchment) ornateTheme.highlightBg else Color(0x55D4AF37)
 
-    val highlightedAyahNum = remember(ayahs, highlightedAyahIdx) {
-        if (highlightedAyahIdx in ayahs.indices) ayahs[highlightedAyahIdx].ayahNumber else -1
+    val highlightedAyahNum = remember(ayahs, highlightedAyahIdx, highlightedAyahNumOverride) {
+        highlightedAyahNumOverride ?: if (highlightedAyahIdx in ayahs.indices) ayahs[highlightedAyahIdx].ayahNumber else -1
     }
+    val latestOnLongPressWithNum by rememberUpdatedState(onAyahLongPressWithNum)
 
     val latestOnLongPress by rememberUpdatedState(onAyahLongPress)
     val latestOnNumTap by rememberUpdatedState(onAyahNumberTap)
@@ -291,19 +310,23 @@ fun SakinaInteractiveVectorMushafPage(
                 .fillMaxSize()
                 .alpha(if (hideAyahsForTest) 0.06f else 1f)
         ) {
-            val baseFontSp = ((maxWidth.value / 15.8f).coerceIn(17.5f, 27.5f)) * fontScale
             val totalLinesCount = qcfLines.size.coerceAtLeast(1)
+            val hasBanner = !surahStartName.isNullOrBlank()
+            val widthBasedSp = (maxWidth.value / 17.8f).coerceIn(15.0f, 25.0f)
+            val effectiveSlots = totalLinesCount.toFloat() + (if (hasBanner) 2.5f else 0.35f)
+            val heightBasedSp = ((maxHeight.value / effectiveSlots) * 0.62f).coerceIn(14.5f, 25.0f)
+            val baseFontSp = minOf(widthBasedSp, heightBasedSp) * fontScale
 
             Column(
                 modifier = Modifier.fillMaxSize(),
-                verticalArrangement = if (pageNum <= 2) Arrangement.spacedBy(8.dp, Alignment.CenterVertically) else Arrangement.SpaceEvenly,
+                verticalArrangement = if (pageNum <= 2) Arrangement.spacedBy(6.dp, Alignment.CenterVertically) else Arrangement.SpaceEvenly,
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                if (!surahStartName.isNullOrBlank()) {
+                if (hasBanner) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth(1f)
-                            .height(54.dp),
+                            .height(50.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Image(
@@ -313,7 +336,7 @@ fun SakinaInteractiveVectorMushafPage(
                             modifier = Modifier.fillMaxSize()
                         )
                         Text(
-                            text = if (surahStartName.startsWith("سورة")) surahStartName else "سُورَةُ $surahStartName",
+                            text = if (surahStartName!!.startsWith("سورة") || surahStartName.startsWith("سُورَةُ")) surahStartName else "سُورَةُ $surahStartName",
                             color = ornateTheme.textOnCream,
                             fontSize = 18.sp,
                             fontWeight = FontWeight.Bold,
@@ -325,11 +348,11 @@ fun SakinaInteractiveVectorMushafPage(
                         Text(
                             text = "بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ",
                             color = pageTextColor,
-                            fontSize = (baseFontSp * 0.92f).sp,
+                            fontSize = (baseFontSp * 0.90f).sp,
                             fontWeight = FontWeight.SemiBold,
                             fontFamily = fallbackFontFamily,
                             textAlign = TextAlign.Center,
-                            modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp)
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 1.dp)
                         )
                     }
                 }
@@ -372,18 +395,25 @@ fun SakinaInteractiveVectorMushafPage(
                     }
 
                     var lineLayout by remember(pageNum, lineIdx) { mutableStateOf<TextLayoutResult?>(null) }
+                    var lineAutoScale by remember(pageNum, lineIdx, baseFontSp) { mutableFloatStateOf(1f) }
                     val latestLineAnn by rememberUpdatedState(lineAnnotated)
                     val latestLineLayout by rememberUpdatedState(lineLayout)
+                    val latestLineWords by rememberUpdatedState(lineWords)
 
                     Text(
                         text = lineAnnotated,
                         color = pageTextColor,
-                        fontSize = baseFontSp.sp,
+                        fontSize = (baseFontSp * lineAutoScale).sp,
                         fontFamily = qcfFont,
                         maxLines = 1,
                         softWrap = false,
                         textAlign = TextAlign.Center,
-                        onTextLayout = { lineLayout = it },
+                        onTextLayout = { lr ->
+                            lineLayout = lr
+                            if (lr.didOverflowWidth && lineAutoScale > 0.72f) {
+                                lineAutoScale = (lineAutoScale * 0.93f).coerceAtLeast(0.72f)
+                            }
+                        },
                         modifier = Modifier
                             .fillMaxWidth()
                             .pointerInput(pageNum, lineIdx) {
@@ -391,14 +421,16 @@ fun SakinaInteractiveVectorMushafPage(
                                     onTap = { pos ->
                                         val lr = latestLineLayout
                                         val ann = latestLineAnn
-                                        if (lr != null) {
-                                            val offset = lr.getOffsetForPosition(pos).coerceIn(0, ann.length)
-                                            val numHit = ann.getStringAnnotations("AYAH_NUM", offset, offset).firstOrNull()
+                                        if (lr != null && ann.isNotEmpty()) {
+                                            val rawOff = lr.getOffsetForPosition(pos)
+                                            val safeOff = rawOff.coerceIn(0, (ann.length - 1).coerceAtLeast(0))
+                                            val numHit = ann.getStringAnnotations("AYAH_NUM", safeOff, safeOff).firstOrNull()
                                             if (numHit != null) {
                                                 numHit.item.toIntOrNull()?.let { latestOnNumTap(it) }
                                                 return@detectTapGestures
                                             }
-                                            val gharibHit = ann.getStringAnnotations("GHARIB", offset, offset).firstOrNull()
+                                            val gharibHit = ann.getStringAnnotations("GHARIB", safeOff, safeOff).firstOrNull()
+                                                ?: ann.getStringAnnotations("GHARIB", (safeOff - 1).coerceAtLeast(0), safeOff).firstOrNull()
                                             if (gharibHit != null) {
                                                 val parts = gharibHit.item.split("||", limit = 2)
                                                 if (parts.size == 2) {
@@ -412,16 +444,24 @@ fun SakinaInteractiveVectorMushafPage(
                                     onLongPress = { pos ->
                                         val lr = latestLineLayout
                                         val ann = latestLineAnn
+                                        val lw = latestLineWords
                                         val fracY = ((lineIdx + 0.5f) / totalLinesCount.toFloat()).coerceIn(0.08f, 0.92f)
-                                        val hitAyahNum = if (lr != null) {
-                                            val offset = lr.getOffsetForPosition(pos).coerceIn(0, ann.length)
-                                            ann.getStringAnnotations("AYAH_N", offset, offset).firstOrNull()?.item?.toIntOrNull()
-                                                ?: ann.getStringAnnotations("AYAH_NUM", offset, offset).firstOrNull()?.item?.toIntOrNull()
-                                        } else null
-                                        val idx = if (hitAyahNum != null) {
-                                            latestAyahs.indexOfFirst { it.ayahNumber == hitAyahNum }.takeIf { it >= 0 } ?: 0
-                                        } else 0
-                                        latestOnLongPress(idx, fracY)
+                                        var hitAyahNum: Int? = null
+                                        if (lr != null && ann.isNotEmpty()) {
+                                            val rawOff = lr.getOffsetForPosition(pos)
+                                            val safeOff = rawOff.coerceIn(0, (ann.length - 1).coerceAtLeast(0))
+                                            hitAyahNum = ann.getStringAnnotations("AYAH_N", safeOff, safeOff).firstOrNull()?.item?.toIntOrNull()
+                                                ?: ann.getStringAnnotations("AYAH_NUM", safeOff, safeOff).firstOrNull()?.item?.toIntOrNull()
+                                                ?: ann.getStringAnnotations("AYAH_N", (safeOff - 1).coerceAtLeast(0), (safeOff + 1).coerceAtMost(ann.length)).firstOrNull()?.item?.toIntOrNull()
+                                        }
+                                        if (hitAyahNum == null && lw.isNotEmpty()) {
+                                            val rtlFrac = (1f - (pos.x / size.width.toFloat().coerceAtLeast(1f))).coerceIn(0f, 0.999f)
+                                            hitAyahNum = lw[(rtlFrac * lw.size).toInt().coerceIn(0, lw.lastIndex)].ayahNum
+                                        }
+                                        val finalAyahNum = hitAyahNum ?: lw.firstOrNull()?.ayahNum ?: 1
+                                        val idx = latestAyahs.indexOfFirst { it.ayahNumber == finalAyahNum }.takeIf { it >= 0 } ?: 0
+                                        latestOnLongPressWithNum?.invoke(idx, finalAyahNum, fracY)
+                                            ?: latestOnLongPress(idx, fracY)
                                     }
                                 )
                             }
