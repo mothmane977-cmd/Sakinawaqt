@@ -98,8 +98,34 @@ def fetch_layout_json(page: int) -> bool:
     return False
 
 
+
+HEADER_FONT_URLS = [
+    "https://raw.githubusercontent.com/google/fonts/main/ofl/amiri/Amiri-Bold.ttf",
+    "https://raw.githubusercontent.com/aliftype/amiri/main/Amiri-Bold.ttf",
+    "https://raw.githubusercontent.com/google/fonts/main/ofl/scheherazadenew/ScheherazadeNew-Bold.ttf",
+]
+
+
+def fetch_header_font() -> bool:
+    out_path = os.path.join(OUT_DIR, "thuluth_headers.ttf")
+    if os.path.exists(out_path) and os.path.getsize(out_path) > 20_000:
+        return True
+    for url in HEADER_FONT_URLS:
+        try:
+            data = fetch_bytes(url, timeout=25, retries=3)
+            if len(data) > 20_000:
+                with open(out_path, "wb") as f:
+                    f.write(data)
+                print(f"[QCF2 v94] Bundled header calligraphy font -> {out_path} ({len(data)//1024} KB)")
+                return True
+        except Exception:
+            continue
+    return False
+
+
 def main() -> None:
     t0 = time.time()
+    fetch_header_font()
     # 1. Fetch all 604 fonts in parallel (CDN handles 12 workers easily)
     fonts_ok = 0
     with concurrent.futures.ThreadPoolExecutor(max_workers=12) as pool:
