@@ -53,6 +53,7 @@ enum class MushafOrnateTheme(
     val titleAr: String,
     val shortAr: String,
     val frameRes: Int,
+    val openingFrameRes: Int,
     val surahBannerRes: Int,
     val accentColor: Color,
     val highlightBg: Color,
@@ -63,6 +64,7 @@ enum class MushafOrnateTheme(
         titleAr = "الأخضر الزمردي (الافتراضي)",
         shortAr = "زمردي",
         frameRes = R.drawable.bg_mushaf_frame_v92_emerald,
+        openingFrameRes = R.drawable.bg_mushaf_opening_v98_emerald,
         surahBannerRes = R.drawable.bg_mushaf_surah_v92_emerald,
         accentColor = Color(0xFF0E6B47),
         highlightBg = Color(0x360E6B47),
@@ -73,6 +75,7 @@ enum class MushafOrnateTheme(
         titleAr = "الفيروزي (مصحف المدينة)",
         shortAr = "فيروزي",
         frameRes = R.drawable.bg_mushaf_frame_v92_turquoise,
+        openingFrameRes = R.drawable.bg_mushaf_opening_v98_turquoise,
         surahBannerRes = R.drawable.bg_mushaf_surah_v92_turquoise,
         accentColor = Color(0xFF0B7A82),
         highlightBg = Color(0x360B7A82),
@@ -83,6 +86,7 @@ enum class MushafOrnateTheme(
         titleAr = "الأزرق الملكي",
         shortAr = "أزرق",
         frameRes = R.drawable.bg_mushaf_frame_v92_royal_blue,
+        openingFrameRes = R.drawable.bg_mushaf_opening_v98_royal_blue,
         surahBannerRes = R.drawable.bg_mushaf_surah_v92_royal_blue,
         accentColor = Color(0xFF1A3278),
         highlightBg = Color(0x331A3278),
@@ -93,6 +97,7 @@ enum class MushafOrnateTheme(
         titleAr = "العنابي الملكي",
         shortAr = "عنابي",
         frameRes = R.drawable.bg_mushaf_frame_v92_burgundy,
+        openingFrameRes = R.drawable.bg_mushaf_opening_v98_burgundy,
         surahBannerRes = R.drawable.bg_mushaf_surah_v92_burgundy,
         accentColor = Color(0xFF6B1622),
         highlightBg = Color(0x306B1622),
@@ -528,6 +533,8 @@ fun SakinaInteractiveVectorMushafPage(
         if (pageNum + 2 <= 604) SakinaQcf4FontManager.ensureQcf2Font(ctx, pageNum + 2)
     }
 
+    // v99: حبر مصحفي أسود حالك وحاد (#111411) لوضوح فائق للحروف والتشكيل والنقاط
+    val effectiveInkColor = if (isParchment) Color(0xFF111411) else pageTextColor
     val gharibColor = if (isParchment) ornateTheme.accentColor else Color(0xFF4DE0A5)
     val endMarkerColor = if (isParchment) ornateTheme.accentColor else SakinaOrbitalColors.SoftGoldGlow
     val bookmarkedEndColor = Color(0xFFD4AF37)
@@ -554,9 +561,9 @@ fun SakinaInteractiveVectorMushafPage(
         ) {
             val totalLinesCount = qcfLines.size.coerceAtLeast(1)
             val hasBanner = !surahStartName.isNullOrBlank()
-            val widthBasedSp = (maxWidth.value / 17.8f).coerceIn(15.0f, 25.0f)
-            val effectiveSlots = totalLinesCount.toFloat() + (if (hasBanner) 2.5f else 0.35f)
-            val heightBasedSp = ((maxHeight.value / effectiveSlots) * 0.62f).coerceIn(14.5f, 25.0f)
+            val widthBasedSp = (maxWidth.value / 17.4f).coerceIn(15.5f, 25.5f)
+            val effectiveSlots = totalLinesCount.toFloat() + (if (hasBanner) 2.4f else 0.28f)
+            val heightBasedSp = ((maxHeight.value / effectiveSlots) * 0.635f).coerceIn(15.0f, 25.5f)
             val baseFontSp = minOf(widthBasedSp, heightBasedSp) * fontScale
 
             Column(
@@ -565,41 +572,68 @@ fun SakinaInteractiveVectorMushafPage(
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 if (hasBanner) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth(1f)
-                            .height(48.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Image(
-                            painter = painterResource(id = ornateTheme.surahBannerRes),
-                            contentDescription = surahStartName,
-                            contentScale = ContentScale.FillBounds,
-                            modifier = Modifier.fillMaxSize()
-                        )
-                        Text(
-                            text = if (surahStartName!!.startsWith("سورة") || surahStartName.startsWith("سُورَةُ")) surahStartName else "سُورَةُ $surahStartName",
-                            color = ornateTheme.textOnCream,
-                            fontSize = 17.5.sp,
-                            fontWeight = FontWeight.Bold,
-                            fontFamily = headingFontFamily,
-                            maxLines = 1
-                        )
+                    if (pageNum <= 2) {
+                        // v98: صفحتا الفاتحة وبداية البقرة — اسم السورة داخل الكرتوشة العلوية المزخرفة للبرواز الافتتاحي
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth(0.88f)
+                                .height(54.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = if (pageNum == 1) "سُورَةُ الفَاتِحَةِ" else "سُورَةُ البَقَرَةِ",
+                                color = if (isParchment) ornateTheme.textOnCream else SakinaLuxuryColors.SoftGoldGlow,
+                                fontSize = 21.sp,
+                                fontWeight = FontWeight.Bold,
+                                fontFamily = headingFontFamily,
+                                maxLines = 1
+                            )
+                        }
+                    } else {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth(1f)
+                                .height(48.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Image(
+                                painter = painterResource(id = ornateTheme.surahBannerRes),
+                                contentDescription = surahStartName,
+                                contentScale = ContentScale.FillBounds,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                            Text(
+                                text = if (surahStartName!!.startsWith("سورة") || surahStartName.startsWith("سُورَةُ")) surahStartName else "سُورَةُ $surahStartName",
+                                color = ornateTheme.textOnCream,
+                                fontSize = 17.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                fontFamily = headingFontFamily,
+                                maxLines = 1
+                            )
+                        }
                     }
                     if (pageNum != 1 && pageNum != 187) {
                         Text(
                             text = "بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ",
-                            color = pageTextColor,
+                            color = effectiveInkColor,
                             fontSize = (baseFontSp * 0.90f).sp,
                             fontWeight = FontWeight.SemiBold,
                             fontFamily = fallbackFontFamily,
                             textAlign = TextAlign.Center,
-                            modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 2.dp)
+                            modifier = Modifier.fillMaxWidth().padding(top = if (pageNum == 2) 34.dp else 4.dp, bottom = 2.dp)
                         )
                     }
                 }
                 Column(
-                    modifier = Modifier.fillMaxWidth().weight(1f),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                        .padding(
+                            top = if (pageNum == 1) 42.dp else if (pageNum == 2) 8.dp else 0.dp,
+                            bottom = if (pageNum <= 2) 26.dp else 0.dp,
+                            start = if (pageNum <= 2) 16.dp else 0.dp,
+                            end = if (pageNum <= 2) 16.dp else 0.dp
+                        ),
                     verticalArrangement = if (pageNum <= 2) Arrangement.spacedBy(10.dp, Alignment.CenterVertically) else Arrangement.SpaceEvenly,
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
@@ -636,7 +670,13 @@ fun SakinaInteractiveVectorMushafPage(
                                         }
                                     } else if (meaning != null) {
                                         pushStringAnnotation(tag = "GHARIB", annotation = "${w.uthmani}||$meaning")
-                                        withStyle(SpanStyle(color = gharibColor, background = bg)) {
+                                        withStyle(
+                                            SpanStyle(
+                                                color = gharibColor,
+                                                background = bg,
+                                                textDecoration = TextDecoration.Underline
+                                            )
+                                        ) {
                                             append(w.codeV2)
                                         }
                                         pop()
@@ -659,7 +699,7 @@ fun SakinaInteractiveVectorMushafPage(
 
                     Text(
                         text = lineAnnotated,
-                        color = pageTextColor,
+                        color = effectiveInkColor,
                         fontSize = (baseFontSp * lineAutoScale).sp,
                         fontFamily = activeQcfFont,
                         maxLines = 1,
