@@ -2708,7 +2708,7 @@ private fun QuranMushafReaderContent(
                 ) {
                     val copyPayload = "$ayahText ﴿$ayahNum﴾ — ${state.currentReaderSurah}"
                     // إصلاح تبديل الأيقونات: ترجمة (الكرة الأرضية)، تجويد (الفقاعة البلورية 22961.webp)
-                    val arcBubbles = listOf(
+                    val arcBubbles: List<Triple<String, Int, () -> Unit>> = listOf(
                         Triple("علامة", R.drawable.ic_bubble_bookmark) {
                             onToggleBookmark()
                             bookmarkToastText = if (isCurrentPageBookmarked) "تم إلغاء علامة التوقف" else "✓ تم اختيار الآية ($ayahNum) كعلامة توقف"
@@ -2795,7 +2795,7 @@ private fun QuranMushafReaderContent(
                                     .size(58.dp)
                                     .alpha(arcBloom)
                                     .clip(CircleShape)
-                                    .clickable(onClick = onTap),
+                                    .clickable { onTap() },
                                 contentAlignment = Alignment.Center
                             ) {
                                 Image(
