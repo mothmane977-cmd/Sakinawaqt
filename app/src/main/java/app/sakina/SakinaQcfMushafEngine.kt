@@ -38,6 +38,13 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.runtime.LaunchedEffect
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.io.FileOutputStream
+import java.net.HttpURLConnection
+import java.net.URL
 import org.json.JSONObject
 
 
@@ -129,8 +136,27 @@ object SakinaQcf4FontManager {
     }
     private val linesCache = mutableMapOf<Int, List<List<QcfWordGlyph>>>()
 
+    private fun fontDiskFile(ctx: Context, pageNum: Int): File {
+        val dir = File(ctx.filesDir, "qcf2_fonts")
+        if (!dir.exists()) dir.mkdirs()
+        return File(dir, "p$pageNum.ttf")
+    }
+
     fun loadQcf2Font(ctx: Context, pageNum: Int): FontFamily? {
         fontCache[pageNum]?.let { return it }
+        // 1. Check permanent offline cache in filesDir/qcf2_fonts/
+        val diskFile = fontDiskFile(ctx, pageNum)
+        if (diskFile.exists() && diskFile.length() > 5_000L) {
+            try {
+                val tf = Typeface.createFromFile(diskFile)
+                if (tf != null) {
+                    val ff = FontFamily(tf)
+                    fontCache[pageNum] = ff
+                    return ff
+                }
+            } catch (_: Exception) {}
+        }
+        // 2. Check bundled APK assets (p1.ttf, p2.ttf, or full bundle)
         return try {
             val tf = Typeface.createFromAsset(ctx.assets, "qcf2/p$pageNum.ttf")
             if (tf != null) {
@@ -141,6 +167,47 @@ object SakinaQcf4FontManager {
         } catch (_: Exception) {
             null
         }
+    }
+
+    suspend fun ensureQcf2Font(ctx: Context, pageNum: Int): FontFamily? = withContext(Dispatchers.IO) {
+        loadQcf2Font(ctx, pageNum)?.let { return@withContext it }
+        val diskFile = fontDiskFile(ctx, pageNum)
+        val tmpFile = File(diskFile.parentFile, "p$pageNum.ttf.tmp")
+        val urls = listOf(
+            "https://verses.quran.foundation/fonts/quran/hafs/v2/ttf/p$pageNum.ttf",
+            "https://raw.githubusercontent.com/quran/quran.com-frontend-next/master/public/fonts/quran/hafs/v2/ttf/p$pageNum.ttf"
+        )
+        for (u in urls) {
+            try {
+                val conn = (URL(u).openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 12_000
+                    readTimeout = 15_000
+                    setRequestProperty("User-Agent", "NurQunoot-QCF2/95")
+                }
+                if (conn.responseCode in 200..299) {
+                    conn.inputStream.use { inp ->
+                        FileOutputStream(tmpFile).use { out ->
+                            inp.copyTo(out)
+                        }
+                    }
+                    conn.disconnect()
+                    if (tmpFile.length() > 5_000L) {
+                        tmpFile.renameTo(diskFile)
+                        val tf = Typeface.createFromFile(diskFile)
+                        if (tf != null) {
+                            val ff = FontFamily(tf)
+                            fontCache[pageNum] = ff
+                            return@withContext ff
+                        }
+                    }
+                } else {
+                    conn.disconnect()
+                }
+            } catch (_: Exception) {
+                try { tmpFile.delete() } catch (_: Exception) {}
+            }
+        }
+        null
     }
 
     fun loadQcf2Lines(ctx: Context, pageNum: Int): List<List<QcfWordGlyph>>? {
@@ -187,10 +254,8 @@ object SakinaQcf4FontManager {
     }
 
     fun toArabicIndicDigits(num: Int): String {
-        val arabicDigits = charArrayOf('٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩')
-        return num.toString().map { ch ->
-            if (ch in '0'..'9') arabicDigits[ch - '0'] else ch
-        }.joinToString("")
+        // v96: توحيد الأرقام إلى 1234 بناءً على رغبة المستخدم
+        return num.toString()
     }
 }
 
@@ -284,8 +349,16 @@ fun SakinaInteractiveVectorMushafPage(
     modifier: Modifier = Modifier
 ) {
     val ctx = LocalContext.current
-    val qcfFont = remember(pageNum) { SakinaQcf4FontManager.loadQcf2Font(ctx, pageNum) }
+    var qcfFont by remember(pageNum) { mutableStateOf(SakinaQcf4FontManager.loadQcf2Font(ctx, pageNum)) }
     val qcfLines = remember(pageNum) { SakinaQcf4FontManager.loadQcf2Lines(ctx, pageNum) }
+    LaunchedEffect(pageNum) {
+        if (qcfFont == null) {
+            qcfFont = SakinaQcf4FontManager.ensureQcf2Font(ctx, pageNum)
+        }
+        // تحميل استباقي للصفحتين التاليتين في الخلفية لتقليب فوري أوفلاين
+        if (pageNum + 1 <= 604) SakinaQcf4FontManager.ensureQcf2Font(ctx, pageNum + 1)
+        if (pageNum + 2 <= 604) SakinaQcf4FontManager.ensureQcf2Font(ctx, pageNum + 2)
+    }
 
     val gharibColor = if (isParchment) ornateTheme.accentColor else Color(0xFF4DE0A5)
     val endMarkerColor = if (isParchment) ornateTheme.accentColor else SakinaOrbitalColors.SoftGoldGlow
@@ -303,7 +376,8 @@ fun SakinaInteractiveVectorMushafPage(
     val latestOnPlainTap by rememberUpdatedState(onPlainTap)
     val latestAyahs by rememberUpdatedState(ayahs)
 
-    if (qcfFont != null && !qcfLines.isNullOrEmpty()) {
+    val activeQcfFont = qcfFont
+    if (activeQcfFont != null && !qcfLines.isNullOrEmpty()) {
         // الوضع الرسمي: محرك QCF V2 بـ 15 سطراً مطابقة حرفياً لمصحف المدينة المنورة
         BoxWithConstraints(
             modifier = modifier
@@ -319,14 +393,14 @@ fun SakinaInteractiveVectorMushafPage(
 
             Column(
                 modifier = Modifier.fillMaxSize(),
-                verticalArrangement = if (pageNum <= 2) Arrangement.spacedBy(6.dp, Alignment.CenterVertically) else Arrangement.SpaceEvenly,
+                verticalArrangement = Arrangement.Top,
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 if (hasBanner) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth(1f)
-                            .height(50.dp),
+                            .height(48.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Image(
@@ -338,7 +412,7 @@ fun SakinaInteractiveVectorMushafPage(
                         Text(
                             text = if (surahStartName!!.startsWith("سورة") || surahStartName.startsWith("سُورَةُ")) surahStartName else "سُورَةُ $surahStartName",
                             color = ornateTheme.textOnCream,
-                            fontSize = 18.sp,
+                            fontSize = 17.5.sp,
                             fontWeight = FontWeight.Bold,
                             fontFamily = headingFontFamily,
                             maxLines = 1
@@ -352,10 +426,15 @@ fun SakinaInteractiveVectorMushafPage(
                             fontWeight = FontWeight.SemiBold,
                             fontFamily = fallbackFontFamily,
                             textAlign = TextAlign.Center,
-                            modifier = Modifier.fillMaxWidth().padding(vertical = 1.dp)
+                            modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 2.dp)
                         )
                     }
                 }
+                Column(
+                    modifier = Modifier.fillMaxWidth().weight(1f),
+                    verticalArrangement = if (pageNum <= 2) Arrangement.spacedBy(10.dp, Alignment.CenterVertically) else Arrangement.SpaceEvenly,
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
                 qcfLines.forEachIndexed { lineIdx, lineWords ->
                     val lineAnnotated = remember(lineWords, highlightedAyahNum, bookmarkedAyahNum, isParchment) {
                         buildAnnotatedString {
@@ -404,7 +483,7 @@ fun SakinaInteractiveVectorMushafPage(
                         text = lineAnnotated,
                         color = pageTextColor,
                         fontSize = (baseFontSp * lineAutoScale).sp,
-                        fontFamily = qcfFont,
+                        fontFamily = activeQcfFont,
                         maxLines = 1,
                         softWrap = false,
                         textAlign = TextAlign.Center,
@@ -466,6 +545,7 @@ fun SakinaInteractiveVectorMushafPage(
                                 )
                             }
                     )
+                }
                 }
             }
         }
